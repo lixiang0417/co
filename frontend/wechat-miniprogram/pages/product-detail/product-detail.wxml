@@ -1,0 +1,26 @@
+<view class="container">
+  <view wx:if="{{errorMessage}}" class="notice">{{errorMessage}}</view>
+  <view wx:if="{{loading}}" class="empty">加载中...</view>
+
+  <view wx:elif="{{product}}" class="card">
+    <image class="product-image" style="width:100%;height:360rpx;" mode="aspectFill" src="{{product.previewImage}}"></image>
+    <view class="title" style="font-size:36rpx;margin-top:18rpx;">{{product.name}}</view>
+    <view>
+      <text class="tag success">{{product.brand.name}}</text>
+      <text class="tag warning">{{product.category.name}}</text>
+      <text class="tag">型号 {{product.model || '-'}}</text>
+    </view>
+    <view class="muted" style="margin-top:14rpx;">{{product.description || '暂无描述'}}</view>
+
+    <view style="margin-top:22rpx; font-weight:700;">可选 SKU</view>
+    <view wx:for="{{product.skus}}" wx:key="id" class="sku-chip" style="margin-top:14rpx;">
+      <view><text style="font-weight:700;">{{item.sku_code}}</text></view>
+      <view>¥{{item.price}} / 库存 {{item.stock}}</view>
+      <view class="muted">{{item.specText}}</view>
+    </view>
+
+    <view class="row" style="margin-top:24rpx;">
+      <button class="btn btn-primary" bindtap="goConsult">咨询</button>
+    </view>
+  </view>
+</view>

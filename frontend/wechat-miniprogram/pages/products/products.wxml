@@ -1,0 +1,93 @@
+<view class="page">
+  <view class="hero-card">
+    <view class="hero-top">
+      <view>
+        <view class="hero-title">智能家居方案助手</view>
+        <view class="hero-subtitle">{{nickname}}</view>
+      </view>
+      <view class="hero-badge">正式版</view>
+    </view>
+
+    <view class="hero-actions">
+      <button class="primary-btn" bindtap="goChat">开始咨询</button>
+      <button class="ghost-btn" bindtap="goQuotes">我的报价</button>
+    </view>
+  </view>
+
+  <view wx:if="{{hasRecentConversation}}" class="section-card recent-card">
+    <view class="section-head">
+      <text class="section-title">继续上次咨询</text>
+      <text class="section-link" bindtap="continueConversation">进入对话</text>
+    </view>
+    <view class="recent-id">会话编号 #{{recentConversationId}}</view>
+  </view>
+
+  <view class="section-card">
+    <view class="section-head">
+      <text class="section-title">产品分类</text>
+    </view>
+    <view class="category-grid">
+      <view
+        wx:for="{{categories}}"
+        wx:key="id"
+        class="category-item"
+        data-id="{{item.id}}"
+        data-name="{{item.name}}"
+        bindtap="openCategoryPage"
+      >
+        <view class="category-name">{{item.name}}</view>
+        <view class="category-count">{{item.product_count}} 款</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="section-card">
+    <view class="section-head">
+      <text class="section-title">推荐产品</text>
+    </view>
+    <view wx:if="{{loading}}" class="empty-text">加载中...</view>
+    <view wx:elif="{{featuredProducts.length}}" class="product-list">
+      <view wx:for="{{featuredProducts}}" wx:key="id" class="product-item">
+        <image
+          class="product-image"
+          mode="aspectFill"
+          src="{{item.previewImage}}"
+          data-index="{{index}}"
+          binderror="onImageError"
+        />
+        <view class="product-content">
+          <view class="product-name">{{item.name}}</view>
+          <view class="product-meta">{{item.brand.name}} · {{item.category.name}}</view>
+          <view class="product-price">¥{{item.displayPrice || '--'}}</view>
+          <view class="product-actions">
+            <button class="mini-ghost-btn" data-id="{{item.id}}" bindtap="goDetail">详情</button>
+            <button class="mini-primary-btn" data-name="{{item.name}}" bindtap="goConsult">咨询</button>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty-text">暂无产品</view>
+  </view>
+
+  <view class="section-card">
+    <view class="section-head">
+      <text class="section-title">最新报价</text>
+      <text class="section-link" bindtap="goQuotes">查看全部</text>
+    </view>
+    <view wx:if="{{latestQuotes.length}}" class="quote-list">
+      <view wx:for="{{latestQuotes}}" wx:key="id" class="quote-item" data-id="{{item.id}}" bindtap="openQuote">
+        <view>
+          <view class="quote-title">报价单 #{{item.id}}</view>
+          <view class="quote-time">{{item.created_at}}</view>
+        </view>
+        <view class="quote-side">
+          <view class="quote-amount">¥{{item.total_amount}}</view>
+          <view class="quote-status">{{item.statusText}}</view>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty-text">暂无报价</view>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="error-text">{{errorMessage}}</view>
+</view>

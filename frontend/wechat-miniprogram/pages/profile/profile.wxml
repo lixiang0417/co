@@ -1,0 +1,28 @@
+<view class="container">
+  <view class="card">
+    <view class="title">我的信息</view>
+    <view class="kv">
+      <view>商家 ID：{{session.merchantId || '-'}}</view>
+      <view>用户 ID：{{session.userId || '-'}}</view>
+      <view>昵称：{{session.nickname || '-'}}</view>
+      <view>最近会话：{{lastConversationId || '-'}}</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="title" style="font-size: 34rpx;">切换账号</view>
+    <view class="row">
+      <button class="btn btn-secondary" bindtap="useCustomerA">客户-阿明</button>
+      <button class="btn btn-secondary" bindtap="useCustomerB">客户-小芳</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="title" style="font-size: 34rpx;">我的报价</view>
+    <button class="btn btn-secondary" bindtap="goQuotes">查看报价</button>
+  </view>
+
+  <view class="card">
+    <button class="btn btn-ghost" bindtap="clearAll">退出并清空缓存</button>
+  </view>
+</view>

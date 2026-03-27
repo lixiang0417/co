@@ -1,0 +1,7 @@
+{
+  "desc": "智能家居 AI 导购小程序 sitemap",
+  "rules": [{
+    "action": "allow",
+    "page": "*"
+  }]
+}

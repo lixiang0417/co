@@ -1,0 +1,68 @@
+<view class="chat-page">
+  <view wx:if="{{errorMessage}}" class="notice">{{errorMessage}}</view>
+
+  <view wx:if="{{latestQuote}}" class="quote-card">
+    <view class="quote-head">
+      <view class="quote-title">初步报价</view>
+      <view class="quote-price">¥{{latestQuote.total_amount}}</view>
+    </view>
+
+    <view class="quote-tags">
+      <text class="quote-tag">报价单 #{{latestQuote.id}}</text>
+      <text class="quote-tag">{{latestQuote.status}}</text>
+    </view>
+
+    <view wx:for="{{latestQuote.items}}" wx:key="id" class="quote-item">
+      <view class="quote-item-top">
+        <text class="quote-item-title">{{item.sku.product.name}}</text>
+        <text class="quote-item-price">¥{{item.line_amount}}</text>
+      </view>
+      <view class="quote-item-sub">{{item.sku.sku_code}}</view>
+      <view class="quote-item-sub">{{item.specText}}</view>
+      <view class="quote-item-sub">数量 {{item.quantity}} / 单价 ¥{{item.unit_price}}</view>
+    </view>
+
+    <button class="quote-action" bindtap="openLatestQuote">查看报价单</button>
+  </view>
+
+  <view class="message-panel">
+    <view class="panel-title-row">
+      <view class="panel-title">AI 对话</view>
+      <button class="ghost-btn" bindtap="refreshMessages" loading="{{loading}}">刷新</button>
+    </view>
+
+    <view wx:if="{{loading}}" class="empty">加载中...</view>
+    <view wx:elif="{{messages.length}}" class="message-list">
+      <view wx:for="{{messages}}" wx:key="id" class="message-row {{item.rowClass}}">
+        <view class="avatar {{item.sender}}">{{item.senderAvatar}}</view>
+        <view class="bubble-wrap {{item.rowClass}}">
+          <view class="sender-line {{item.rowClass}}">
+            <text>{{item.senderLabel}}</text>
+            <text>{{item.shortTime}}</text>
+          </view>
+          <view class="message-bubble {{item.bubbleClass}}">{{item.content}}</view>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty">开始对话</view>
+  </view>
+
+  <view class="composer-safe"></view>
+  <view class="composer">
+    <view class="composer-box">
+      <textarea
+        class="composer-input"
+        value="{{draftMessage}}"
+        bindinput="onDraftInput"
+        maxlength="400"
+        auto-height
+        placeholder="请输入你的需求"
+      ></textarea>
+      <view class="composer-actions composer-actions-end">
+        <button class="send-btn" bindtap="sendMessage" loading="{{sending}}">
+          {{conversationId ? '发送' : '开始对话'}}
+        </button>
+      </view>
+    </view>
+  </view>
+</view>

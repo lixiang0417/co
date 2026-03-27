@@ -1,0 +1,39 @@
+<view class="container">
+  <view class="card">
+    <view class="title">登录</view>
+
+    <view class="row">
+      <view class="column">
+        <text class="label">商家 ID</text>
+        <input class="input" type="number" value="{{form.merchantId}}" bindinput="onMerchantIdInput" />
+      </view>
+      <view class="column">
+        <text class="label">用户 ID</text>
+        <input class="input" type="number" value="{{form.userId}}" bindinput="onUserIdInput" />
+      </view>
+    </view>
+
+    <view class="row">
+      <view class="column">
+        <text class="label">昵称</text>
+        <input class="input" value="{{form.nickname}}" bindinput="onNicknameInput" />
+      </view>
+      <view class="column">
+        <text class="label">OpenID</text>
+        <input class="input" value="{{form.wechatOpenId}}" bindinput="onWechatOpenIdInput" />
+      </view>
+    </view>
+
+    <view class="card" style="background:#f8fafc; box-shadow:none; border:1px solid #e4e7ec;">
+      <view class="label">选择账号</view>
+      <view class="row" style="margin-top: 16rpx;">
+        <button class="btn btn-secondary" bindtap="usePresetA">客户-阿明</button>
+        <button class="btn btn-secondary" bindtap="usePresetB">客户-小芳</button>
+      </view>
+    </view>
+
+    <view wx:if="{{errorMessage}}" class="notice">{{errorMessage}}</view>
+
+    <button class="btn btn-primary" bindtap="submitLogin" loading="{{loading}}">进入</button>
+  </view>
+</view>
