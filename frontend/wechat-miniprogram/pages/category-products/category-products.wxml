@@ -1,31 +1,33 @@
-<view class="container">
+<view class="category-page">
+  <view class="category-head">
+    <view class="page-title">{{categoryName || '产品分类'}}</view>
+    <view class="page-desc">浏览当前分类下可用于方案搭配的智能家居产品。</view>
+  </view>
+
   <view wx:if="{{errorMessage}}" class="notice">{{errorMessage}}</view>
   <view wx:if="{{loading}}" class="empty">加载中...</view>
 
   <block wx:elif="{{products.length}}">
-    <view class="card" wx:for="{{products}}" wx:key="id">
-      <view class="product-card">
-        <image class="product-image" mode="aspectFill" src="{{item.previewImage}}" data-index="{{index}}" binderror="onImageError"></image>
-        <view style="flex:1;min-width:0;">
-          <view class="product-title">{{item.name}}</view>
-          <view>
-            <text class="tag success">{{item.brand.name}}</text>
-            <text class="tag warning">{{item.category.name}}</text>
-          </view>
-          <view class="muted" style="margin:10rpx 0;">{{item.description || '暂无描述'}}</view>
-          <view wx:for="{{item.skus}}" wx:key="id" class="sku-chip">
-            <view><text style="font-weight:700;">{{item.sku_code}}</text></view>
-            <view>¥{{item.price}} / 库存 {{item.stock}}</view>
-            <view class="muted">{{item.specText}}</view>
-          </view>
-          <view class="row" style="margin-top:18rpx;">
-            <button class="btn btn-ghost" data-id="{{item.id}}" bindtap="goDetail">产品详情</button>
-            <button class="btn btn-secondary" data-name="{{item.name}}" bindtap="goConsult">咨询</button>
-          </view>
+    <view class="product-card" wx:for="{{products}}" wx:key="id">
+      <image class="product-image" mode="aspectFill" src="{{item.previewImage}}" data-index="{{index}}" binderror="onImageError"></image>
+      <view class="product-main">
+        <view class="product-title">{{item.name}}</view>
+        <view class="product-tags">
+          <text>{{item.brand.name}}</text>
+          <text>{{item.category.name}}</text>
+        </view>
+        <view class="product-desc">{{item.description || '该产品可纳入智能家居基础方案。'}}</view>
+        <view wx:if="{{item.firstSku}}" class="sku-line">
+          <text>¥{{item.firstSku.price}}</text>
+          <text>库存 {{item.firstSku.stock}}</text>
+        </view>
+        <view class="product-actions">
+          <button class="ghost-btn" data-id="{{item.id}}" bindtap="goDetail">产品详情</button>
+          <button class="primary-btn" data-name="{{item.name}}" bindtap="goConsult">咨询方案</button>
         </view>
       </view>
     </view>
   </block>
 
-  <view wx:else class="empty">暂无产品</view>
+  <view wx:else class="empty">当前分类暂无产品</view>
 </view>

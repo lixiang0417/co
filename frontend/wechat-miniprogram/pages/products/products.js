@@ -1,5 +1,6 @@
 const { request } = require('../../utils/request');
 const { getSession, getLastConversationId, setChatDraft } = require('../../utils/auth');
+const { PLACEHOLDER_PRODUCT_IMAGE, getProductPreviewImage } = require('../../utils/image');
 
 function firstPrice(product) {
   const sku = (product.skus || [])[0];
@@ -9,13 +10,13 @@ function firstPrice(product) {
 function mapQuoteStatus(status) {
   switch (status) {
     case 'draft':
-      return '草稿';
+      return '待审核';
     case 'sent':
       return '已发送';
     case 'accepted':
-      return '已接受';
+      return '已确认';
     case 'rejected':
-      return '已拒绝';
+      return '已取消';
     default:
       return status || '-';
   }
@@ -99,7 +100,7 @@ Page({
 
     const featuredProducts = (response.data.list || []).map((product) => ({
       ...product,
-      previewImage: (product.images && product.images[0] && product.images[0].url) || '/assets/placeholder-product.png',
+      previewImage: getProductPreviewImage(product),
       displayPrice: firstPrice(product),
     }));
 
@@ -164,7 +165,7 @@ Page({
   onImageError(e) {
     const index = e.currentTarget.dataset.index;
     this.setData({
-      [`featuredProducts[${index}].previewImage`]: '/assets/placeholder-product.png',
+      [`featuredProducts[${index}].previewImage`]: PLACEHOLDER_PRODUCT_IMAGE,
     });
   },
 });

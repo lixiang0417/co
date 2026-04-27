@@ -1,5 +1,6 @@
 const { request } = require('../../utils/request');
 const { getSession, setChatDraft } = require('../../utils/auth');
+const { PLACEHOLDER_PRODUCT_IMAGE, getProductPreviewImage } = require('../../utils/image');
 
 function formatSpec(spec) {
   if (!spec) return '-';
@@ -50,14 +51,18 @@ Page({
       });
 
       this.setData({
-        products: (response.data.list || []).map((product) => ({
-          ...product,
-          previewImage: (product.images && product.images[0] && product.images[0].url) || '/assets/placeholder-product.png',
-          skus: (product.skus || []).map((sku) => ({
+        products: (response.data.list || []).map((product) => {
+          const skus = (product.skus || []).map((sku) => ({
             ...sku,
             specText: formatSpec(sku.spec),
-          })),
-        })),
+          }));
+          return {
+            ...product,
+            previewImage: getProductPreviewImage(product),
+            skus,
+            firstSku: skus[0] || null,
+          };
+        }),
       });
     } catch (error) {
       this.setData({ errorMessage: error.message });
@@ -80,6 +85,6 @@ Page({
 
   onImageError(e) {
     const index = e.currentTarget.dataset.index;
-    this.setData({ [`products[${index}].previewImage`]: '/assets/placeholder-product.png' });
+    this.setData({ [`products[${index}].previewImage`]: PLACEHOLDER_PRODUCT_IMAGE });
   },
 });

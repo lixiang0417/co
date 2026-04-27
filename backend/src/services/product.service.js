@@ -1,5 +1,6 @@
 const { Op, fn, col } = require('sequelize');
 const ApiError = require('../utils/ApiError');
+const cacheService = require('./cache.service');
 const { sequelize, Product, Brand, Category, Sku, ProductImage } = require('../models');
 
 function buildPagination(page, page_size) {
@@ -14,6 +15,14 @@ function buildPagination(page, page_size) {
 
 function isTruthyFlag(value) {
   return value === true || value === 1 || value === '1';
+}
+
+async function invalidateMerchantProductCache(merchantId) {
+  await Promise.all([
+    cacheService.invalidatePrefix(`mp:products:${Number(merchantId)}:`),
+    cacheService.invalidatePrefix(`mp:categories:${Number(merchantId)}:`),
+    cacheService.invalidatePrefix(`mp:product-detail:${Number(merchantId)}:`)
+  ]);
 }
 
 async function listProducts(params) {
@@ -271,6 +280,7 @@ async function createProduct({ merchant_id, brand_id, category_id, name, model, 
     }
 
     await transaction.commit();
+    await invalidateMerchantProductCache(merchantId);
     return getProductDetail({ merchant_id: merchantId, product_id: product.id });
   } catch (error) {
     await transaction.rollback();
@@ -335,6 +345,7 @@ async function updateProduct({ merchant_id, product_id, brand_id, category_id, n
     }
 
     await transaction.commit();
+    await invalidateMerchantProductCache(merchantId);
     return getProductDetail({ merchant_id: merchantId, product_id: productId });
   } catch (error) {
     await transaction.rollback();
@@ -351,6 +362,7 @@ async function disableProduct({ merchant_id, product_id }) {
   if (!product) throw new ApiError(404, '产品不存在');
 
   await product.update({ status: 0 });
+  await invalidateMerchantProductCache(merchantId);
   return { ok: true };
 }
 

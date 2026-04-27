@@ -1,19 +1,24 @@
-const { baseUrl } = require('../../utils/config');
-const { request } = require('../../utils/request');
 const {
   getSession,
-  setSession,
   clearSession,
   getLastConversationId,
   clearLastConversationId,
   clearChatDraft,
+  clearLastQuoteId,
 } = require('../../utils/auth');
+
+function firstNameChar(name) {
+  const value = String(name || '').trim();
+  return value ? value.slice(0, 1) : '家';
+}
 
 Page({
   data: {
     session: {},
-    lastConversationId: '',
-    baseUrl,
+    displayName: '智能家居用户',
+    avatarText: '家',
+    phoneText: '未填写手机号',
+    lastConversationText: '暂无咨询记录',
   },
 
   onShow() {
@@ -21,56 +26,25 @@ Page({
   },
 
   syncData() {
-    this.setData({
-      session: getSession() || {},
-      lastConversationId: getLastConversationId(),
-    });
-  },
-
-  async switchCustomer(payload) {
-    try {
-      const response = await request({
-        url: '/auth/mp-login',
-        method: 'POST',
-        data: {
-          user_id: payload.userId,
-          wechat_openid: payload.wechatOpenId,
-        },
-      });
-
-      const user = response.data.user || {};
-      setSession({
-        token: response.data.token,
-        merchantId: payload.merchantId,
-        userId: user.id || payload.userId,
-        nickname: user.nickname || payload.nickname,
-        wechatOpenId: user.wechat_openid || payload.wechatOpenId,
-        role: user.role || 'customer',
-      });
-
-      this.syncData();
-      wx.showToast({ title: `已切换为${payload.nickname}`, icon: 'none' });
-    } catch (error) {
-      wx.showToast({ title: error.message, icon: 'none' });
+    const session = getSession();
+    if (!session) {
+      wx.reLaunch({ url: '/pages/login/login' });
+      return;
     }
-  },
 
-  useCustomerA() {
-    this.switchCustomer({
-      merchantId: 1,
-      userId: 3,
-      nickname: '阿明',
-      wechatOpenId: 'oWxOpenId_A',
+    const lastConversationId = getLastConversationId();
+    const displayName = session.nickname || '智能家居用户';
+    this.setData({
+      session,
+      displayName,
+      avatarText: firstNameChar(displayName),
+      phoneText: session.phone ? `手机号 ${session.phone}` : '未填写手机号',
+      lastConversationText: lastConversationId ? `最近咨询 #${lastConversationId}` : '暂无咨询记录',
     });
   },
 
-  useCustomerB() {
-    this.switchCustomer({
-      merchantId: 1,
-      userId: 4,
-      nickname: '小芳',
-      wechatOpenId: 'oWxOpenId_B',
-    });
+  goChat() {
+    wx.switchTab({ url: '/pages/chat/chat' });
   },
 
   goQuotes() {
@@ -79,11 +53,20 @@ Page({
     });
   },
 
-  clearAll() {
-    clearSession();
-    clearLastConversationId();
-    clearChatDraft();
-    this.syncData();
-    wx.showToast({ title: '已清空缓存', icon: 'none' });
+  logout() {
+    wx.showModal({
+      title: '退出登录',
+      content: '退出后，本机将清除当前登录状态和临时咨询入口。',
+      confirmText: '退出',
+      confirmColor: '#0f766e',
+      success: (res) => {
+        if (!res.confirm) return;
+        clearSession();
+        clearLastConversationId();
+        clearLastQuoteId();
+        clearChatDraft();
+        wx.reLaunch({ url: '/pages/login/login' });
+      },
+    });
   },
 });

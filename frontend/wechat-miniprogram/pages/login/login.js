@@ -1,96 +1,93 @@
 const { request } = require('../../utils/request');
-const { setSession } = require('../../utils/auth');
+const { defaultMerchantId } = require('../../utils/config');
+const { setSession, getDeviceOpenId } = require('../../utils/auth');
+
+function getWxLoginCode() {
+  return new Promise((resolve) => {
+    if (!wx.login) {
+      resolve('');
+      return;
+    }
+
+    wx.login({
+      success(res) {
+        resolve(res.code || '');
+      },
+      fail() {
+        resolve('');
+      },
+    });
+  });
+}
 
 Page({
   data: {
     loading: false,
     errorMessage: '',
     form: {
-      merchantId: 1,
-      userId: 3,
-      nickname: '客户-阿明',
-      wechatOpenId: 'oWxOpenId_A',
+      nickname: '',
+      phone: '',
     },
-  },
-
-  onMerchantIdInput(e) {
-    this.setData({ 'form.merchantId': Number(e.detail.value || 0) });
-  },
-
-  onUserIdInput(e) {
-    this.setData({ 'form.userId': Number(e.detail.value || 0) });
   },
 
   onNicknameInput(e) {
     this.setData({ 'form.nickname': e.detail.value });
   },
 
-  onWechatOpenIdInput(e) {
-    this.setData({ 'form.wechatOpenId': e.detail.value });
+  onPhoneInput(e) {
+    this.setData({ 'form.phone': e.detail.value });
   },
 
-  usePresetA() {
-    this.setData({
-      form: {
-        merchantId: 1,
-        userId: 3,
-        nickname: '客户-阿明',
-        wechatOpenId: 'oWxOpenId_A',
-      },
+  saveSession(payload, fallback) {
+    const user = payload.user || {};
+    setSession({
+      token: payload.token,
+      merchantId: defaultMerchantId,
+      userId: Number(user.id || 0),
+      nickname: user.nickname || fallback.nickname || '智能家居用户',
+      wechatOpenId: user.wechat_openid || fallback.wechatOpenId,
+      role: user.role || 'customer',
+      phone: user.phone || fallback.phone || '',
     });
   },
 
-  usePresetB() {
-    this.setData({
-      form: {
-        merchantId: 1,
-        userId: 4,
-        nickname: '客户-小芳',
-        wechatOpenId: 'oWxOpenId_B',
-      },
-    });
-  },
+  async enterMiniProgram() {
+    const nickname = String(this.data.form.nickname || '').trim();
+    const phone = String(this.data.form.phone || '').trim();
 
-  async submitLogin() {
-    const { merchantId, userId, nickname, wechatOpenId } = this.data.form;
-
-    if (!merchantId || !userId) {
-      wx.showToast({
-        title: 'merchant_id 和 user_id 必填',
-        icon: 'none',
-      });
+    if (phone && !/^1\d{10}$/.test(phone)) {
+      wx.showToast({ title: '请输入正确手机号', icon: 'none' });
       return;
     }
 
     try {
       this.setData({ loading: true, errorMessage: '' });
+      const jsCode = await getWxLoginCode();
+      const fallbackOpenId = getDeviceOpenId();
       const response = await request({
-        url: '/auth/mp-login',
+        url: '/auth/mp-register',
         method: 'POST',
         data: {
-          user_id: Number(userId),
-          wechat_openid: wechatOpenId || undefined,
+          js_code: jsCode || undefined,
+          wechat_openid: fallbackOpenId,
+          nickname: nickname || '智能家居用户',
+          phone: phone || undefined,
         },
       });
 
-      const payload = response.data;
-      const user = payload.user || {};
-
-      setSession({
-        token: payload.token,
-        merchantId: Number(merchantId),
-        userId: Number(user.id || userId),
-        nickname: user.nickname || nickname,
-        wechatOpenId: user.wechat_openid || wechatOpenId,
-        role: user.role || 'customer',
+      this.saveSession(response.data, {
+        nickname,
+        phone,
+        wechatOpenId: fallbackOpenId,
       });
 
       wx.reLaunch({
         url: '/pages/products/products',
       });
     } catch (error) {
-      this.setData({ errorMessage: error.message });
-      wx.showToast({ title: error.message, icon: 'none' });
+      const message = error.message || '登录失败，请稍后再试';
+      this.setData({ errorMessage: message });
+      wx.showToast({ title: message, icon: 'none' });
     } finally {
       this.setData({ loading: false });
     }

@@ -1,4 +1,5 @@
 const { request } = require('../../utils/request');
+const { requestSse } = require('../../utils/sse');
 const {
   getSession,
   getLastConversationId,
@@ -54,6 +55,21 @@ function senderAvatar(sender) {
   }
 }
 
+function mapQuoteStatus(status) {
+  switch (status) {
+    case 'draft':
+      return '待审核';
+    case 'sent':
+      return '已发送';
+    case 'accepted':
+      return '已确认';
+    case 'rejected':
+      return '已取消';
+    default:
+      return status || '处理中';
+  }
+}
+
 function mapMessage(item) {
   const sender = item.sender || 'system';
   return {
@@ -78,11 +94,22 @@ function mapQuote(quote) {
   if (!quote) return null;
   return {
     ...quote,
+    statusText: mapQuoteStatus(quote.status),
     items: (quote.items || []).map((item) => ({
       ...item,
       specText: formatSpec(item.sku && item.sku.spec),
     })),
   };
+}
+
+function buildLocalMessage(sender, content) {
+  return mapMessage({
+    id: `${sender}_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    sender,
+    content,
+    meta: {},
+    created_at: new Date().toISOString(),
+  });
 }
 
 Page({
@@ -93,6 +120,8 @@ Page({
     conversation: null,
     loading: false,
     sending: false,
+    streaming: false,
+    streamAiMessageId: '',
     errorMessage: '',
     latestQuote: null,
   },
@@ -131,6 +160,105 @@ Page({
     }
   },
 
+  appendMessage(message) {
+    this.setData({
+      messages: [...this.data.messages, message],
+    });
+  },
+
+  ensureStreamAiMessage() {
+    let messageId = this.data.streamAiMessageId;
+    const messages = this.data.messages.slice();
+
+    if (!messageId) {
+      const message = buildLocalMessage('ai', '');
+      message.streaming = true;
+      messageId = message.id;
+      messages.push(message);
+    }
+
+    this.setData({
+      messages,
+      streamAiMessageId: messageId,
+      streaming: true,
+    });
+    return messageId;
+  },
+
+  appendStreamDelta(content) {
+    if (!content) return;
+    const messageId = this.ensureStreamAiMessage();
+    const messages = this.data.messages.map((message) => {
+      if (message.id !== messageId) {
+        return message;
+      }
+      return {
+        ...message,
+        content: `${message.content || ''}${content}`,
+        streaming: true,
+      };
+    });
+
+    this.setData({ messages });
+  },
+
+  applyPersistedAiFlow(payload) {
+    if (!payload) return;
+
+    const latestQuote = mapQuote(payload.ai_draft_quote || null);
+    if (latestQuote && latestQuote.id) {
+      setLastQuoteId(latestQuote.id);
+    }
+
+    const aiMessage = payload.ai_message ? mapMessage(payload.ai_message) : null;
+    const messageId = this.data.streamAiMessageId;
+    let messages = this.data.messages.map((message) => (
+      aiMessage && message.id === messageId ? aiMessage : message
+    ));
+
+    if (aiMessage && !messages.some((message) => Number(message.id) === Number(aiMessage.id))) {
+      messages.push(aiMessage);
+    }
+
+    this.setData({
+      messages,
+      latestQuote: latestQuote || this.data.latestQuote,
+      streaming: false,
+      streamAiMessageId: '',
+    });
+
+    this.showAiToastIfNeeded(payload);
+  },
+
+  handleStreamEvent(event, payload) {
+    if (event === 'delta') {
+      this.appendStreamDelta(payload && payload.content);
+      return;
+    }
+
+    if (event === 'persisted') {
+      this.applyPersistedAiFlow(payload);
+      return;
+    }
+
+    if (event === 'error') {
+      const message = (payload && payload.error) || (payload && payload.message) || 'AI 回复生成失败，请稍后再试';
+      this.setData({ errorMessage: message, streaming: false, streamAiMessageId: '' });
+      wx.showToast({ title: message, icon: 'none' });
+    }
+  },
+
+  removeStreamPlaceholder() {
+    const messageId = this.data.streamAiMessageId;
+    if (!messageId) return;
+
+    this.setData({
+      messages: this.data.messages.filter((message) => message.id !== messageId),
+      streaming: false,
+      streamAiMessageId: '',
+    });
+  },
+
   applyConversationResponse(payload) {
     const conversation = mapConversation(payload);
     const aiFlow = payload.ai_flow || null;
@@ -156,14 +284,17 @@ Page({
     const session = getSession();
     if (!session) return;
 
-    if (!this.data.draftMessage.trim()) {
+    const content = this.data.draftMessage.trim();
+    if (!content) {
       wx.showToast({ title: '请输入内容', icon: 'none' });
       return;
     }
 
     try {
-      this.setData({ sending: true, errorMessage: '' });
+      this.setData({ sending: true, errorMessage: '', draftMessage: '' });
+      clearChatDraft();
 
+      let conversationId = this.data.conversationId;
       if (!this.data.conversationId) {
         const createResponse = await request({
           url: '/mp/conversations',
@@ -171,31 +302,50 @@ Page({
           data: {
             merchant_id: session.merchantId,
             summary: null,
-            first_message: this.data.draftMessage,
-            first_meta: {
+          },
+        });
+
+        conversationId = createResponse.data.id;
+        setLastConversationId(conversationId);
+        this.setData({
+          conversationId,
+          conversation: mapConversation(createResponse.data),
+        });
+      }
+
+      this.appendMessage(buildLocalMessage('user', content));
+      this.ensureStreamAiMessage();
+
+      try {
+        await requestSse({
+          url: `/mp/conversations/${conversationId}/messages/stream`,
+          method: 'POST',
+          data: {
+            content,
+            meta: {
+              lang: 'zh',
+              source: 'mini_program',
+            },
+          },
+          onEvent: (event, payload) => this.handleStreamEvent(event, payload),
+        });
+      } catch (streamError) {
+        this.removeStreamPlaceholder();
+        const response = await request({
+          url: `/mp/conversations/${conversationId}/messages`,
+          method: 'POST',
+          data: {
+            content,
+            meta: {
               lang: 'zh',
               source: 'mini_program',
             },
           },
         });
-
-        this.applyConversationResponse(createResponse.data);
-        return;
+        this.applyConversationResponse(response.data);
       }
 
-      const response = await request({
-        url: `/mp/conversations/${this.data.conversationId}/messages`,
-        method: 'POST',
-        data: {
-          content: this.data.draftMessage,
-          meta: {
-            lang: 'zh',
-            source: 'mini_program',
-          },
-        },
-      });
-
-      this.applyConversationResponse(response.data);
+      await this.refreshMessages();
     } catch (error) {
       this.setData({ errorMessage: error.message });
       if (String(error.message || '').includes('404')) {
@@ -203,7 +353,7 @@ Page({
         this.setData({ conversationId: '', messages: [], conversation: null, latestQuote: null });
       }
     } finally {
-      this.setData({ sending: false });
+      this.setData({ sending: false, streaming: false, streamAiMessageId: '' });
     }
   },
 

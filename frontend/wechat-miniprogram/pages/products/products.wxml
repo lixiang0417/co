@@ -5,7 +5,7 @@
         <view class="hero-title">智能家居方案助手</view>
         <view class="hero-subtitle">{{nickname}}</view>
       </view>
-      <view class="hero-badge">正式版</view>
+      <view class="hero-badge">在线服务</view>
     </view>
 
     <view class="hero-actions">
@@ -19,7 +19,7 @@
       <text class="section-title">继续上次咨询</text>
       <text class="section-link" bindtap="continueConversation">进入对话</text>
     </view>
-    <view class="recent-id">会话编号 #{{recentConversationId}}</view>
+    <view class="recent-id">最近咨询已保存，可继续完善需求和报价。</view>
   </view>
 
   <view class="section-card">

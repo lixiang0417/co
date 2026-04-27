@@ -1,0 +1,136 @@
+.profile-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 28rpx 24rpx 48rpx;
+  background:
+    radial-gradient(circle at top right, rgba(20, 184, 166, 0.14), transparent 30%),
+    linear-gradient(180deg, #f4fbf8 0%, #f5f7f2 100%);
+}
+
+.user-card,
+.service-card,
+.info-card {
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 32rpx;
+  box-shadow: 0 18rpx 48rpx rgba(18, 53, 47, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  margin-bottom: 24rpx;
+}
+
+.user-card {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  padding: 34rpx;
+}
+
+.avatar {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 36rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #0f766e 0%, #12352f 100%);
+  color: #ffffff;
+  font-size: 42rpx;
+  font-weight: 800;
+}
+
+.user-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.user-name {
+  color: #12352f;
+  font-size: 38rpx;
+  font-weight: 800;
+}
+
+.user-sub {
+  margin-top: 12rpx;
+  color: #667085;
+  font-size: 25rpx;
+}
+
+.service-card,
+.info-card {
+  padding: 30rpx;
+}
+
+.service-title,
+.info-title {
+  color: #12352f;
+  font-size: 32rpx;
+  font-weight: 800;
+  margin-bottom: 22rpx;
+}
+
+.service-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+
+.service-item {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 22rpx;
+  border-radius: 24rpx;
+  background: #f6faf8;
+  border: 1px solid #dbe8e3;
+}
+
+.service-icon {
+  width: 74rpx;
+  height: 74rpx;
+  border-radius: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #d9f7ef;
+  color: #0f766e;
+  font-size: 30rpx;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.service-icon.alt {
+  background: #fff0d6;
+  color: #b45309;
+}
+
+.service-name {
+  color: #12352f;
+  font-size: 29rpx;
+  font-weight: 800;
+}
+
+.service-desc,
+.info-line {
+  margin-top: 8rpx;
+  color: #667085;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.info-line + .info-line {
+  margin-top: 14rpx;
+}
+
+.logout-btn {
+  margin-top: 18rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  color: #344054;
+  font-size: 28rpx;
+  border: 1px solid #d0d5dd;
+}
+
+.logout-btn::after {
+  border: none;
+}

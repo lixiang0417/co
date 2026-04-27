@@ -1,5 +1,6 @@
 const { request } = require('../../utils/request');
 const { getSession, setChatDraft } = require('../../utils/auth');
+const { PLACEHOLDER_PRODUCT_IMAGE, getProductPreviewImage } = require('../../utils/image');
 
 function formatSpec(spec) {
   if (!spec) return '-';
@@ -36,7 +37,7 @@ Page({
         params: { merchant_id: session.merchantId },
       });
       const product = response.data;
-      product.previewImage = (product.images && product.images[0] && product.images[0].url) || '/assets/placeholder-product.png';
+      product.previewImage = getProductPreviewImage(product);
       product.skus = (product.skus || []).map((sku) => ({
         ...sku,
         specText: formatSpec(sku.spec),
@@ -54,5 +55,9 @@ Page({
     const name = this.data.product?.name || '该产品';
     setChatDraft(`我想基于 ${name} 做一份初步报价清单，请先帮我推荐基础方案。`);
     wx.switchTab({ url: '/pages/chat/chat' });
+  },
+
+  onImageError() {
+    this.setData({ 'product.previewImage': PLACEHOLDER_PRODUCT_IMAGE });
   },
 });

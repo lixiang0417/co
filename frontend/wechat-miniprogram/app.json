@@ -9,15 +9,15 @@
     "pages/quotes/quotes"
   ],
   "window": {
-    "navigationBarTitleText": "智能家居 AI 导购",
-    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTitleText": "智能家居方案顾问",
+    "navigationBarBackgroundColor": "#f4fbf8",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f7f8fa",
+    "backgroundColor": "#f4fbf8",
     "backgroundTextStyle": "light"
   },
   "tabBar": {
     "color": "#667085",
-    "selectedColor": "#7c3aed",
+    "selectedColor": "#0f766e",
     "backgroundColor": "#ffffff",
     "borderStyle": "black",
     "list": [

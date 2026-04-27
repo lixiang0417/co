@@ -1,26 +1,34 @@
-<view class="container">
+<view class="detail-page">
   <view wx:if="{{errorMessage}}" class="notice">{{errorMessage}}</view>
   <view wx:if="{{loading}}" class="empty">加载中...</view>
 
-  <view wx:elif="{{product}}" class="card">
-    <image class="product-image" style="width:100%;height:360rpx;" mode="aspectFill" src="{{product.previewImage}}"></image>
-    <view class="title" style="font-size:36rpx;margin-top:18rpx;">{{product.name}}</view>
-    <view>
-      <text class="tag success">{{product.brand.name}}</text>
-      <text class="tag warning">{{product.category.name}}</text>
-      <text class="tag">型号 {{product.model || '-'}}</text>
-    </view>
-    <view class="muted" style="margin-top:14rpx;">{{product.description || '暂无描述'}}</view>
+  <view wx:elif="{{product}}" class="detail-card">
+    <image class="hero-image" mode="aspectFill" src="{{product.previewImage}}" binderror="onImageError"></image>
 
-    <view style="margin-top:22rpx; font-weight:700;">可选 SKU</view>
-    <view wx:for="{{product.skus}}" wx:key="id" class="sku-chip" style="margin-top:14rpx;">
-      <view><text style="font-weight:700;">{{item.sku_code}}</text></view>
-      <view>¥{{item.price}} / 库存 {{item.stock}}</view>
-      <view class="muted">{{item.specText}}</view>
+    <view class="product-title">{{product.name}}</view>
+    <view class="product-tags">
+      <text>{{product.brand.name}}</text>
+      <text>{{product.category.name}}</text>
+      <text>型号 {{product.model || '-'}}</text>
     </view>
 
-    <view class="row" style="margin-top:24rpx;">
-      <button class="btn btn-primary" bindtap="goConsult">咨询</button>
+    <view class="section">
+      <view class="section-title">产品说明</view>
+      <view class="section-desc">{{product.description || '该产品可用于智能家居方案搭配，具体安装条件以商家确认结果为准。'}}</view>
     </view>
+
+    <view class="section">
+      <view class="section-title">可选规格</view>
+      <view wx:for="{{product.skus}}" wx:key="id" class="sku-card">
+        <view class="sku-top">
+          <view class="sku-code">{{item.sku_code}}</view>
+          <view class="sku-price">¥{{item.price}}</view>
+        </view>
+        <view class="sku-meta">{{item.specText}}</view>
+        <view class="sku-meta">库存 {{item.stock}}</view>
+      </view>
+    </view>
+
+    <button class="consult-btn" bindtap="goConsult">咨询安装和报价</button>
   </view>
 </view>

@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+import json
+import time
+
 from fastapi import FastAPI, HTTPException
+from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 
 from .config import get_settings
 from .llm_client import ArkClient
@@ -57,6 +62,46 @@ def ai_reply(payload: ReplyRequest) -> dict:
         raise HTTPException(status_code=404, detail="conversation_id 不存在")
     result = generate_reply(payload.conversation_id, payload.top_k)
     return result.model_dump()
+
+
+def _sse_event(event: str, data: dict) -> str:
+    body = json.dumps(jsonable_encoder(data), ensure_ascii=True)
+    return f"event: {event}\ndata: {body}\n\n"
+
+
+def _chunk_text(text: str, size: int = 8) -> list[str]:
+    clean_text = text or ""
+    return [clean_text[index:index + size] for index in range(0, len(clean_text), size)] or [""]
+
+
+@app.post("/api/ai/reply/stream")
+def ai_reply_stream(payload: ReplyRequest) -> StreamingResponse:
+    conversation = get_conversation(payload.conversation_id)
+    if not conversation:
+        raise HTTPException(status_code=404, detail="conversation_id 不存在")
+
+    def event_generator():
+        try:
+            yield _sse_event("thinking", {"conversation_id": payload.conversation_id})
+            result = generate_reply(payload.conversation_id, payload.top_k)
+            result_data = result.model_dump()
+            for chunk in _chunk_text(result.assistant_reply):
+                yield _sse_event("delta", {"content": chunk})
+                time.sleep(0.02)
+            yield _sse_event("final", result_data)
+            yield _sse_event("done", {"ok": True})
+        except Exception as exc:
+            yield _sse_event("error", {"message": str(exc)})
+            yield _sse_event("done", {"ok": False})
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.post("/api/ai/quote-suggestion")

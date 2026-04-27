@@ -1,39 +1,49 @@
-<view class="container">
-  <view class="card">
-    <view class="title">登录</view>
+<view class="login-page">
+  <view class="brand-card">
+    <view class="brand-mark">宅</view>
+    <view class="brand-title">智能家居方案顾问</view>
+    <view class="brand-desc">按你的户型、预算和使用习惯，生成商品建议与初步报价清单。</view>
+    <view class="brand-tags">
+      <text>AI 导购</text>
+      <text>商家审核</text>
+      <text>报价跟进</text>
+    </view>
+  </view>
 
-    <view class="row">
-      <view class="column">
-        <text class="label">商家 ID</text>
-        <input class="input" type="number" value="{{form.merchantId}}" bindinput="onMerchantIdInput" />
-      </view>
-      <view class="column">
-        <text class="label">用户 ID</text>
-        <input class="input" type="number" value="{{form.userId}}" bindinput="onUserIdInput" />
-      </view>
+  <view class="login-card">
+    <view class="card-title">进入小程序</view>
+    <view class="card-desc">填写基础联系方式，便于保存咨询记录和接收报价反馈。</view>
+
+    <view class="field">
+      <text class="field-label">称呼</text>
+      <input
+        class="field-input"
+        value="{{form.nickname}}"
+        bindinput="onNicknameInput"
+        placeholder="请输入你的称呼"
+      />
     </view>
 
-    <view class="row">
-      <view class="column">
-        <text class="label">昵称</text>
-        <input class="input" value="{{form.nickname}}" bindinput="onNicknameInput" />
-      </view>
-      <view class="column">
-        <text class="label">OpenID</text>
-        <input class="input" value="{{form.wechatOpenId}}" bindinput="onWechatOpenIdInput" />
-      </view>
+    <view class="field">
+      <text class="field-label">手机号</text>
+      <input
+        class="field-input"
+        type="number"
+        maxlength="11"
+        value="{{form.phone}}"
+        bindinput="onPhoneInput"
+        placeholder="可选，用于商家联系"
+      />
     </view>
 
-    <view class="card" style="background:#f8fafc; box-shadow:none; border:1px solid #e4e7ec;">
-      <view class="label">选择账号</view>
-      <view class="row" style="margin-top: 16rpx;">
-        <button class="btn btn-secondary" bindtap="usePresetA">客户-阿明</button>
-        <button class="btn btn-secondary" bindtap="usePresetB">客户-小芳</button>
-      </view>
+    <view wx:if="{{errorMessage}}" class="inline-error">{{errorMessage}}</view>
+
+    <button class="login-btn" bindtap="enterMiniProgram" loading="{{loading}}">
+      微信登录并进入
+    </button>
+
+    <view class="privacy-note">
+      登录后仅用于保存你的咨询、报价和联系信息。
     </view>
-
-    <view wx:if="{{errorMessage}}" class="notice">{{errorMessage}}</view>
-
-    <button class="btn btn-primary" bindtap="submitLogin" loading="{{loading}}">进入</button>
   </view>
 </view>

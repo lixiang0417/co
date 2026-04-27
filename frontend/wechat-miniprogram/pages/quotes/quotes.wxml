@@ -1,54 +1,60 @@
-<view class="container">
-  <view class="card">
-    <view class="title">我的报价</view>
-    <view class="row">
-      <button class="btn btn-primary" bindtap="loadQuotes" loading="{{loading}}">刷新</button>
+<view class="quotes-page">
+  <view class="page-head">
+    <view>
+      <view class="page-title">我的报价</view>
+      <view class="page-desc">查看 AI 生成并由商家继续审核的初步清单。</view>
     </view>
-    <view wx:if="{{errorMessage}}" class="notice">{{errorMessage}}</view>
+    <button class="refresh-btn" bindtap="loadQuotes" loading="{{loading}}">刷新</button>
   </view>
 
-  <view class="card">
-    <view class="title" style="font-size:34rpx;">报价列表</view>
+  <view wx:if="{{errorMessage}}" class="notice">{{errorMessage}}</view>
+
+  <view class="quote-list-card">
     <view wx:if="{{loading}}" class="empty">加载中...</view>
-    <view wx:elif="{{quotes.length}}">
-      <view wx:for="{{quotes}}" wx:key="id" class="sku-chip" style="margin-bottom: 18rpx;">
-        <view style="display:flex; justify-content:space-between; gap: 16rpx;">
-          <text style="font-weight:700;">报价单 #{{item.id}}</text>
-          <text class="tag {{item.status === 'draft' ? 'warning' : 'success'}}">{{item.status}}</text>
+    <view wx:elif="{{quotes.length}}" class="quote-list">
+      <view
+        wx:for="{{quotes}}"
+        wx:key="id"
+        class="quote-card"
+        data-id="{{item.id}}"
+        bindtap="openQuoteById"
+      >
+        <view class="quote-main">
+          <view class="quote-name">报价单 #{{item.id}}</view>
+          <view class="quote-meta">{{item.merchant.name}} · {{item.createdText}}</view>
         </view>
-        <view style="margin-top: 8rpx;">商家：{{item.merchant.name}}</view>
-        <view class="muted" style="margin-top: 8rpx;">总金额：¥{{item.total_amount}} / {{item.created_at}}</view>
-        <view class="row" style="margin-top: 14rpx;">
-          <button class="btn btn-ghost" data-id="{{item.id}}" bindtap="openQuoteById">查看明细</button>
+        <view class="quote-side">
+          <view class="quote-amount">¥{{item.total_amount}}</view>
+          <view class="status-pill {{item.statusClass}}">{{item.statusText}}</view>
         </view>
       </view>
     </view>
-    <view wx:else class="empty">暂无报价</view>
+    <view wx:else class="empty">
+      <view class="empty-title">暂无报价</view>
+      <view class="empty-desc">发起一次智能咨询后，系统会自动生成初步报价清单。</view>
+    </view>
   </view>
 
-  <view wx:if="{{selectedQuote}}" class="card">
-    <view class="title" style="font-size:34rpx;">报价详情</view>
-    <view class="kv">
-      <view>报价单 ID：{{selectedQuote.id}}</view>
-      <view>状态：{{selectedQuote.status}}</view>
-      <view>总金额：¥{{selectedQuote.total_amount}}</view>
-      <view>商家 ID：{{selectedQuote.merchant_id}}</view>
-      <view>会话 ID：{{selectedQuote.conversation_id || '-'}}</view>
-      <view>工单 ID：{{selectedQuote.ticket_id || '-'}}</view>
-    </view>
-    <view style="margin-top: 18rpx;">
-      <text style="font-weight:700;">备注</text>
-      <view class="muted" style="margin-top: 10rpx;">{{selectedQuote.remark || '暂无备注'}}</view>
+  <view wx:if="{{selectedQuote}}" class="detail-card">
+    <view class="detail-head">
+      <view>
+        <view class="detail-title">报价单 #{{selectedQuote.id}}</view>
+        <view class="detail-desc">{{selectedQuote.statusText}} · {{selectedQuote.createdText}}</view>
+      </view>
+      <view class="detail-total">¥{{selectedQuote.total_amount}}</view>
     </view>
 
-    <view style="margin-top: 22rpx;">
-      <text style="font-weight:700;">明细</text>
-      <view wx:for="{{selectedQuote.items}}" wx:key="id" class="sku-chip" style="margin-top: 14rpx;">
-        <view><text style="font-weight:700;">{{item.sku.sku_code}}</text></view>
-        <view>{{item.sku.product.name}} / {{item.sku.product.brand.name}} / {{item.sku.product.category.name}}</view>
-        <view class="muted">{{item.specText}}</view>
-        <view style="margin-top: 8rpx;">数量 {{item.quantity}} / 单价 ¥{{item.unit_price}} / 行金额 ¥{{item.line_amount}}</view>
+    <view class="remark-box">{{selectedQuote.remark || '商家暂未填写备注，最终以人工确认后的报价为准。'}}</view>
+
+    <view class="items-title">清单明细</view>
+    <view wx:for="{{selectedQuote.items}}" wx:key="id" class="detail-item">
+      <view class="item-top">
+        <view class="item-name">{{item.sku.product.name}}</view>
+        <view class="item-amount">¥{{item.line_amount}}</view>
       </view>
+      <view class="item-meta">{{item.sku.product.brand.name}} · {{item.sku.product.category.name}}</view>
+      <view class="item-meta">{{item.specText}}</view>
+      <view class="item-bottom">数量 {{item.quantity}} · 单价 ¥{{item.unit_price}}</view>
     </view>
   </view>
 </view>

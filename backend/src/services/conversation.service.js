@@ -146,7 +146,7 @@ async function createConversation({ merchant_id, user_id, summary, first_message
 
     await transaction.commit();
 
-    const ai_flow = await maybeRunAiFlow(conversation.id);
+    const ai_flow = normalizedFirstMessage.content ? await maybeRunAiFlow(conversation.id) : null;
     const detail = await getConversationDetailForUser(conversation.id, user_id);
     return {
       ...toPlain(detail),
@@ -216,7 +216,7 @@ async function getConversationDetailForMerchant(conversation_id, merchant_id) {
   return attachLatestQuote(conversation, null, merchant_id);
 }
 
-async function addCustomerMessage({ conversation_id, user_id, content, meta }) {
+async function addCustomerMessage({ conversation_id, user_id, content, meta, skip_ai = false }) {
   if (!content || !String(content).trim()) {
     throw new ApiError(400, '消息内容不能为空');
   }
@@ -247,7 +247,7 @@ async function addCustomerMessage({ conversation_id, user_id, content, meta }) {
     await touchConversation(conversation_id, transaction);
     await transaction.commit();
 
-    const ai_flow = await maybeRunAiFlow(conversation_id);
+    const ai_flow = skip_ai ? null : await maybeRunAiFlow(conversation_id);
     const detail = await getConversationDetailForUser(conversation_id, user_id);
     return {
       ...toPlain(detail),

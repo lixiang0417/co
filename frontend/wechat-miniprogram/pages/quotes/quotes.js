@@ -2,10 +2,52 @@ const { request } = require('../../utils/request');
 const { getSession, getLastQuoteId } = require('../../utils/auth');
 
 function formatSpec(spec) {
-  if (!spec) return '-';
+  if (!spec) return '默认规格';
   return Object.keys(spec)
     .map((key) => `${key}: ${spec[key]}`)
-    .join(' / ');
+    .join(' / ') || '默认规格';
+}
+
+function formatDate(value) {
+  if (!value) return '';
+  const text = String(value).replace('T', ' ');
+  return text.length >= 16 ? text.slice(0, 16) : text;
+}
+
+function mapStatus(status) {
+  switch (status) {
+    case 'draft':
+      return { text: '待审核', className: 'status-draft' };
+    case 'sent':
+      return { text: '已发送', className: 'status-sent' };
+    case 'accepted':
+      return { text: '已确认', className: 'status-sent' };
+    case 'rejected':
+      return { text: '已取消', className: 'status-rejected' };
+    default:
+      return { text: status || '处理中', className: 'status-sent' };
+  }
+}
+
+function mapQuoteSummary(quote) {
+  const status = mapStatus(quote.status);
+  return {
+    ...quote,
+    statusText: status.text,
+    statusClass: status.className,
+    createdText: formatDate(quote.created_at),
+  };
+}
+
+function mapQuoteDetail(quote) {
+  const summary = mapQuoteSummary(quote);
+  return {
+    ...summary,
+    items: (quote.items || []).map((item) => ({
+      ...item,
+      specText: formatSpec(item.sku && item.sku.spec),
+    })),
+  };
 }
 
 Page({
@@ -24,21 +66,17 @@ Page({
     }
   },
 
-  onShow() {
+  async onShow() {
     const session = getSession();
     if (!session) {
       wx.reLaunch({ url: '/pages/login/login' });
       return;
     }
 
-    this.loadQuotes();
-    if (this.data.queryQuoteId) {
+    await this.loadQuotes();
+    if (this.data.queryQuoteId || (!this.data.selectedQuote && getLastQuoteId())) {
       this.openQuoteById();
     }
-  },
-
-  onQuoteIdInput(e) {
-    this.setData({ queryQuoteId: e.detail.value });
   },
 
   async loadQuotes() {
@@ -57,9 +95,11 @@ Page({
         },
       });
 
-      this.setData({ quotes: response.data.list || [] });
+      this.setData({
+        quotes: (response.data.list || []).map(mapQuoteSummary),
+      });
     } catch (error) {
-      this.setData({ errorMessage: error.message });
+      this.setData({ errorMessage: error.message || '报价加载失败' });
     } finally {
       this.setData({ loading: false });
     }
@@ -79,17 +119,12 @@ Page({
         method: 'GET',
       });
 
-      const selectedQuote = {
-        ...response.data,
-        items: (response.data.items || []).map((item) => ({
-          ...item,
-          specText: formatSpec(item.sku && item.sku.spec),
-        })),
-      };
-
-      this.setData({ selectedQuote, queryQuoteId: String(quoteId) });
+      this.setData({
+        selectedQuote: mapQuoteDetail(response.data),
+        queryQuoteId: String(quoteId),
+      });
     } catch (error) {
-      this.setData({ errorMessage: error.message, selectedQuote: null });
+      this.setData({ errorMessage: error.message || '报价详情加载失败', selectedQuote: null });
     } finally {
       this.setData({ detailLoading: false });
     }

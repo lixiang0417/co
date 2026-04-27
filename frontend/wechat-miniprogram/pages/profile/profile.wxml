@@ -1,28 +1,37 @@
-<view class="container">
-  <view class="card">
-    <view class="title">我的信息</view>
-    <view class="kv">
-      <view>商家 ID：{{session.merchantId || '-'}}</view>
-      <view>用户 ID：{{session.userId || '-'}}</view>
-      <view>昵称：{{session.nickname || '-'}}</view>
-      <view>最近会话：{{lastConversationId || '-'}}</view>
+<view class="profile-page">
+  <view class="user-card">
+    <view class="avatar">{{avatarText}}</view>
+    <view class="user-main">
+      <view class="user-name">{{displayName}}</view>
+      <view class="user-sub">{{phoneText}}</view>
     </view>
   </view>
 
-  <view class="card">
-    <view class="title" style="font-size: 34rpx;">切换账号</view>
-    <view class="row">
-      <button class="btn btn-secondary" bindtap="useCustomerA">客户-阿明</button>
-      <button class="btn btn-secondary" bindtap="useCustomerB">客户-小芳</button>
+  <view class="service-card">
+    <view class="service-title">我的服务</view>
+    <view class="service-grid">
+      <view class="service-item" bindtap="goChat">
+        <view class="service-icon">咨</view>
+        <view>
+          <view class="service-name">继续咨询</view>
+          <view class="service-desc">{{lastConversationText}}</view>
+        </view>
+      </view>
+      <view class="service-item" bindtap="goQuotes">
+        <view class="service-icon alt">价</view>
+        <view>
+          <view class="service-name">我的报价</view>
+          <view class="service-desc">查看已生成清单</view>
+        </view>
+      </view>
     </view>
   </view>
 
-  <view class="card">
-    <view class="title" style="font-size: 34rpx;">我的报价</view>
-    <button class="btn btn-secondary" bindtap="goQuotes">查看报价</button>
+  <view class="info-card">
+    <view class="info-title">服务说明</view>
+    <view class="info-line">AI 会根据商品库生成初步建议，最终报价以商家人工审核为准。</view>
+    <view class="info-line">咨询记录和报价会保存在当前账号下，便于后续继续跟进。</view>
   </view>
 
-  <view class="card">
-    <button class="btn btn-ghost" bindtap="clearAll">退出并清空缓存</button>
-  </view>
+  <button class="logout-btn" bindtap="logout">退出登录</button>
 </view>

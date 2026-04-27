@@ -2,6 +2,7 @@ const SESSION_KEY = 'smart_home_mp_session';
 const LAST_CONVERSATION_ID_KEY = 'smart_home_last_conversation_id';
 const CHAT_DRAFT_KEY = 'smart_home_chat_draft';
 const LAST_QUOTE_ID_KEY = 'smart_home_last_quote_id';
+const DEVICE_OPENID_KEY = 'smart_home_device_openid';
 
 function getSession() {
   return wx.getStorageSync(SESSION_KEY) || null;
@@ -51,6 +52,19 @@ function clearLastQuoteId() {
   wx.removeStorageSync(LAST_QUOTE_ID_KEY);
 }
 
+function getDeviceOpenId() {
+  let openid = wx.getStorageSync(DEVICE_OPENID_KEY);
+  if (!openid) {
+    openid = `local_mp_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+    wx.setStorageSync(DEVICE_OPENID_KEY, openid);
+  }
+  return openid;
+}
+
+function clearDeviceOpenId() {
+  wx.removeStorageSync(DEVICE_OPENID_KEY);
+}
+
 module.exports = {
   getSession,
   setSession,
@@ -64,4 +78,6 @@ module.exports = {
   getLastQuoteId,
   setLastQuoteId,
   clearLastQuoteId,
+  getDeviceOpenId,
+  clearDeviceOpenId,
 };

@@ -129,11 +129,195 @@ def _safe_confidence(value: Any, default: float = 0.5) -> float:
     return max(0.0, min(number, 1.0))
 
 
+def _catalog_text(product: dict[str, Any]) -> str:
+    return " ".join(
+        [
+            str(product.get("name") or ""),
+            str(product.get("model") or ""),
+            str(product.get("description") or ""),
+            str(product.get("brand", {}).get("name") or ""),
+            str(product.get("category", {}).get("name") or ""),
+        ]
+    )
+
+
+def _contains_any(text: str, keywords: list[str]) -> bool:
+    normalized = str(text or "").lower()
+    return any(str(keyword).lower() in normalized for keyword in keywords)
+
+
+def _iter_catalog_candidates(
+    catalog: list[dict[str, Any]],
+    matched_catalog: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    merged: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for product in [*(matched_catalog or []), *(catalog or [])]:
+        product_id = int(product.get("product_id") or 0)
+        if product_id and product_id not in seen:
+            merged.append(product)
+            seen.add(product_id)
+    return merged
+
+
+def _pick_catalog_product(
+    candidates: list[dict[str, Any]],
+    include: list[str],
+    *,
+    exclude: list[str] | None = None,
+    used_sku_ids: set[int] | None = None,
+    used_categories: set[str] | None = None,
+) -> dict[str, Any] | None:
+    exclude = exclude or []
+    used_sku_ids = used_sku_ids or set()
+    used_categories = used_categories or set()
+
+    for product in candidates:
+        text = _catalog_text(product)
+        category_name = str(product.get("category", {}).get("name") or "")
+        first_sku = (product.get("skus") or [{}])[0]
+        sku_id = int(first_sku.get("sku_id") or 0)
+        if not sku_id or sku_id in used_sku_ids:
+            continue
+        if used_categories and category_name in used_categories:
+            continue
+        if include and not _contains_any(text, include):
+            continue
+        if exclude and _contains_any(text, exclude):
+            continue
+        return product
+
+    if used_categories:
+        return _pick_catalog_product(
+            candidates,
+            include,
+            exclude=exclude,
+            used_sku_ids=used_sku_ids,
+            used_categories=set(),
+        )
+
+    return None
+
+
+def _quantity_for_product(product: dict[str, Any], query_text: str) -> int:
+    text = _catalog_text(product)
+    if _contains_any(text, ["开关"]):
+        return 2 if _contains_any(query_text, ["客厅", "卧室", "全屋", "两房", "三房"]) else 1
+    if _contains_any(text, ["人体", "传感器", "感应"]):
+        return 1 if _contains_any(query_text, ["走廊", "玄关", "卫生间"]) else 2
+    if _contains_any(text, ["灯", "照明", "吸顶灯"]):
+        return 1
+    if _contains_any(text, ["窗帘", "电机"]):
+        return 2 if _contains_any(query_text, ["双开", "两侧", "客厅"]) else 1
+    return 1
+
+
+def _build_scenario_items(
+    query_text: str,
+    catalog: list[dict[str, Any]],
+    matched_catalog: list[dict[str, Any]],
+    *,
+    max_items: int = 4,
+) -> tuple[list[SuggestedItem], list[ReferenceItem]]:
+    candidates = _iter_catalog_candidates(catalog, matched_catalog)
+    used_sku_ids: set[int] = set()
+    used_categories: set[str] = set()
+    items: list[SuggestedItem] = []
+    refs: list[ReferenceItem] = []
+
+    scenario_rules: list[tuple[list[str], list[str], list[str]]] = []
+    if _contains_any(query_text, ["灯", "照明", "吸顶灯", "灯光", "客厅", "卧室", "走廊"]):
+        scenario_rules.extend(
+            [
+                (["吸顶灯", "灯", "照明"], ["摄像机"], ["灯具/照明"]),
+                (["开关", "智能开关"], ["摄像机"], ["开关控制"]),
+                (["人体", "感应", "传感器"], ["门窗", "温湿度"], ["人体感应"]),
+            ]
+        )
+    if _contains_any(query_text, ["全屋", "联动", "zigbee", "网关", "米家", "matter"]):
+        scenario_rules.append((["网关"], ["摄像机"], ["联动网关"]))
+    if _contains_any(query_text, ["窗帘", "电机", "遮阳"]):
+        scenario_rules.append((["窗帘", "电机"], ["摄像机"], ["窗帘控制"]))
+    if _contains_any(query_text, ["安防", "摄像", "看家", "门窗"]):
+        scenario_rules.extend(
+            [
+                (["摄像机", "摄像头"], [], ["安防看护"]),
+                (["门窗", "传感器"], ["人体"], ["门窗状态"]),
+            ]
+        )
+    if _contains_any(query_text, ["场景", "面板", "一键"]):
+        scenario_rules.append((["场景面板", "面板"], [], ["场景控制"]))
+
+    if not scenario_rules:
+        scenario_rules = [
+            (["网关"], [], ["联动网关"]),
+            (["开关"], [], ["开关控制"]),
+            (["灯", "照明", "吸顶灯"], [], ["灯光照明"]),
+            (["人体", "感应", "传感器"], ["门窗", "温湿度"], ["自动感应"]),
+        ]
+
+    for include, exclude, labels in scenario_rules:
+        if len(items) >= max_items:
+            break
+        product = _pick_catalog_product(
+            candidates,
+            include,
+            exclude=exclude,
+            used_sku_ids=used_sku_ids,
+            used_categories=used_categories,
+        )
+        if not product:
+            continue
+        first_sku = (product.get("skus") or [{}])[0]
+        sku_id = int(first_sku.get("sku_id") or 0)
+        if not sku_id:
+            continue
+        quantity = _quantity_for_product(product, query_text)
+        label = labels[0] if labels else "基础配置"
+        price = float(first_sku.get("price") or 0)
+        items.append(
+            SuggestedItem(
+                sku_id=sku_id,
+                quantity=quantity,
+                reason=f"{label}：{product.get('name')}",
+                price=price,
+            )
+        )
+        refs.append(ReferenceItem(type="product", title=str(product.get("name") or sku_id), id=str(sku_id)))
+        used_sku_ids.add(sku_id)
+        used_categories.add(str(product.get("category", {}).get("name") or ""))
+
+    if len(items) < min(max_items, 3):
+        for product in candidates:
+            if len(items) >= max_items:
+                break
+            first_sku = (product.get("skus") or [{}])[0]
+            sku_id = int(first_sku.get("sku_id") or 0)
+            category_name = str(product.get("category", {}).get("name") or "")
+            if not sku_id or sku_id in used_sku_ids or category_name in used_categories:
+                continue
+            price = float(first_sku.get("price") or 0)
+            items.append(
+                SuggestedItem(
+                    sku_id=sku_id,
+                    quantity=_quantity_for_product(product, query_text),
+                    reason=f"补充配置：{product.get('name')}",
+                    price=price,
+                )
+            )
+            refs.append(ReferenceItem(type="product", title=str(product.get("name") or sku_id), id=str(sku_id)))
+            used_sku_ids.add(sku_id)
+            used_categories.add(category_name)
+
+    return items, refs
+
+
 def _fallback_reply(
     conversation: dict[str, Any],
     faq_docs: list[dict[str, Any]],
     catalog: list[dict[str, Any]],
     *,
+    matched_catalog: list[dict[str, Any]] | None = None,
     reason: str = "",
     raw_text: str = "",
     llm_attempted: bool = False,
@@ -147,49 +331,45 @@ def _fallback_reply(
     should_handoff = any(
         keyword in text for keyword in ["报价", "预算", "多少钱", "零火", "零火线", "布线", "安装", "全屋", "户型"]
     )
-    recommended_items: list[SuggestedItem] = []
-    references: list[dict[str, Any]] = []
-    product_lines: list[str] = []
-
-    if catalog:
-        for product in catalog[:3]:
-            references.append({"type": "product", "title": product.get("name")})
-            first_sku = (product.get("skus") or [{}])[0]
-            if first_sku.get("sku_id"):
-                price = float(first_sku.get("price") or 0)
-                recommended_items.append(
-                    SuggestedItem(
-                        sku_id=int(first_sku["sku_id"]),
-                        quantity=1,
-                        reason=f"可先作为基础候选：{product.get('name')}",
-                        price=price,
-                    )
-                )
-                product_lines.append(f"{product.get('name')}（¥{price:.0f}起）")
+    recommended_items, references = _build_scenario_items(
+        text,
+        catalog,
+        matched_catalog or [],
+        max_items=4,
+    )
+    product_lines = []
+    for item, ref in zip(recommended_items, references):
+        if item.price is not None and item.price > 0:
+            product_lines.append(f"{ref.title}，约 ¥{item.price:.0f} 起")
+        else:
+            product_lines.append(ref.title)
 
     for doc in faq_docs[:2]:
-        references.append({"type": "faq", "title": doc.get("title")})
+        references.append(ReferenceItem(type="faq", title=str(doc.get("title") or "")))
 
     if product_lines:
-        reply = f"结合当前商品库，先建议你看 {'、'.join(product_lines[:3])}，我可以按你的空间和预算继续整理成初步报价。"
+        reply = f"我先按你的描述整理一版基础清单：{'；'.join(product_lines[:4])}。后续可继续按房间数量、零火线情况和预算细化。"
     else:
         reply = "我先按数据库里可用的智能家居商品为你做基础推荐，再根据预算整理初步报价。"
 
     if should_handoff:
-        reply = "你这个需求涉及报价或布线判断。我先按数据库商品给你整理基础方案，同时建议转人工设计师进一步确认。"
+        if product_lines:
+            reply = f"这个需求涉及报价或布线判断。我先整理基础清单：{'；'.join(product_lines[:4])}。建议继续确认空间数量、零火线和安装条件，再由商家审核。"
+        else:
+            reply = "这个需求涉及报价或布线判断。我先按数据库商品整理基础方案，后续建议确认空间数量、零火线和安装条件，再由商家审核。"
 
     return AiReplyResult(
         assistant_reply=reply,
         summary=conversation.get("summary") or "用户咨询智能家居基础方案",
         intent="handoff" if should_handoff else "recommend",
-        confidence=0.45,
+        confidence=0.55 if recommended_items else 0.45,
         should_handoff=should_handoff,
         handoff_reason="涉及最终报价或安装条件判断" if should_handoff else "",
-        recommended_items=recommended_items[:3],
+        recommended_items=recommended_items[:4],
         references=references,
         model="fallback-rule",
         provider="fallback" if not llm_attempted else "ark+fallback",
-        retrieved_context={"faq_docs": faq_docs, "catalog": catalog},
+        retrieved_context={"faq_docs": faq_docs, "catalog": matched_catalog or catalog},
         raw_text=raw_text,
         llm_attempted=llm_attempted,
         llm_request_id=llm_request_id,
@@ -231,7 +411,13 @@ def generate_reply(conversation_id: int, top_k: int | None = None) -> AiReplyRes
     }
 
     if not client.available:
-        return _fallback_reply(conversation, matched_faq, matched_catalog, reason="ARK_API_KEY 未配置")
+        return _fallback_reply(
+            conversation,
+            matched_faq,
+            catalog,
+            matched_catalog=matched_catalog,
+            reason="ARK_API_KEY 未配置",
+        )
 
     try:
         response = client.chat_json(
@@ -244,7 +430,8 @@ def generate_reply(conversation_id: int, top_k: int | None = None) -> AiReplyRes
         return _fallback_reply(
             conversation,
             matched_faq,
-            matched_catalog,
+            catalog,
+            matched_catalog=matched_catalog,
             reason=str(exc),
             llm_attempted=True,
             debug={"stage": "chat_json"},
@@ -256,7 +443,8 @@ def generate_reply(conversation_id: int, top_k: int | None = None) -> AiReplyRes
         return _fallback_reply(
             conversation,
             matched_faq,
-            matched_catalog,
+            catalog,
+            matched_catalog=matched_catalog,
             reason="模型返回内容不是有效 JSON",
             raw_text=str(raw_text),
             llm_attempted=True,
@@ -300,7 +488,8 @@ def generate_reply(conversation_id: int, top_k: int | None = None) -> AiReplyRes
         return _fallback_reply(
             conversation,
             matched_faq,
-            matched_catalog,
+            catalog,
+            matched_catalog=matched_catalog,
             reason="模型返回 JSON 中 assistant_reply 为空",
             raw_text=str(raw_text),
             llm_attempted=True,
@@ -316,42 +505,25 @@ def _fallback_quote(
     matched_catalog: list[dict[str, Any]],
     budget: float | None,
     *,
+    query_text: str = "",
     reason: str = "",
     raw_text: str = "",
     llm_attempted: bool = False,
     llm_request_id: str = "",
     debug: dict[str, Any] | None = None,
 ) -> QuoteSuggestionResult:
-    candidates = matched_catalog or catalog[:3]
-    items: list[SuggestedItem] = []
-    references: list[dict[str, Any]] = []
-    for product in candidates[:3]:
-        first_sku = (product.get("skus") or [{}])[0]
-        if not first_sku.get("sku_id"):
-            continue
-        quantity = 1
-        if "开关" in str(product.get("name", "")):
-            quantity = 2
-        items.append(
-            SuggestedItem(
-                sku_id=int(first_sku["sku_id"]),
-                quantity=quantity,
-                reason=f"基础推荐：{product.get('name')}",
-                price=float(first_sku.get("price") or 0),
-            )
-        )
-        references.append({"type": "product", "title": product.get("name")})
+    items, references = _build_scenario_items(query_text, catalog, matched_catalog, max_items=4)
 
     return QuoteSuggestionResult(
-        summary="基于当前需求生成的基础报价建议",
+        summary="基于当前需求生成的场景化报价建议",
         remark="先按基础方案估算，实际以现场布线、安装条件和辅材费用为准。",
-        explanation="当前使用规则兜底生成了基础组合，适合作为人工报价前的初稿。",
-        confidence=0.4,
+        explanation="当前使用规则兜底生成清单，优先组合控制设备、执行设备、感知设备和必要网关，适合作为人工报价前的初稿。",
+        confidence=0.52 if items else 0.4,
         items=items,
         references=references,
         provider="fallback" if not llm_attempted else "ark+fallback",
         model="fallback-rule",
-        retrieved_context={"catalog": matched_catalog},
+        retrieved_context={"catalog": matched_catalog or catalog[:10]},
         raw_text=raw_text,
         llm_attempted=llm_attempted,
         llm_request_id=llm_request_id,
@@ -423,7 +595,14 @@ def generate_quote_suggestion(
                 return heuristic
 
     if not client.available:
-        return _fallback_quote(effective_merchant_id, catalog, matched_catalog, budget, reason="ARK_API_KEY 未配置")
+        return _fallback_quote(
+            effective_merchant_id,
+            catalog,
+            matched_catalog,
+            budget,
+            query_text=query_text,
+            reason="ARK_API_KEY 未配置",
+        )
 
     try:
         response = client.chat_json(
@@ -438,6 +617,7 @@ def generate_quote_suggestion(
             catalog,
             matched_catalog,
             budget,
+            query_text=query_text,
             reason=str(exc),
             llm_attempted=True,
             debug={"stage": "chat_json"},
@@ -451,6 +631,7 @@ def generate_quote_suggestion(
             catalog,
             matched_catalog,
             budget,
+            query_text=query_text,
             reason="模型返回内容不是有效 JSON",
             raw_text=str(raw_text),
             llm_attempted=True,
@@ -508,6 +689,7 @@ def generate_quote_suggestion(
             catalog,
             matched_catalog,
             budget,
+            query_text=query_text,
             reason="模型返回 JSON 中 items 为空",
             raw_text=str(raw_text),
             llm_attempted=True,

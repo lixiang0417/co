@@ -9,7 +9,7 @@
 
     <view class="quote-tags">
       <text class="quote-tag">报价单 #{{latestQuote.id}}</text>
-      <text class="quote-tag">{{latestQuote.status}}</text>
+      <text class="quote-tag">{{latestQuote.statusText}}</text>
     </view>
 
     <view wx:for="{{latestQuote.items}}" wx:key="id" class="quote-item">
@@ -40,7 +40,9 @@
             <text>{{item.senderLabel}}</text>
             <text>{{item.shortTime}}</text>
           </view>
-          <view class="message-bubble {{item.bubbleClass}}">{{item.content}}</view>
+          <view class="message-bubble {{item.bubbleClass}}">
+            {{item.content}}<text wx:if="{{item.streaming}}" class="typing-caret">|</text>
+          </view>
         </view>
       </view>
     </view>
