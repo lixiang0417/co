@@ -48,7 +48,7 @@ function parseFrame(frame) {
   return { event, data };
 }
 
-function requestSse({ url, method = 'GET', data, params, header, onEvent }) {
+function requestSse({ url, method = 'GET', data, params, header, onEvent, onTask }) {
   return new Promise((resolve, reject) => {
     const session = getSession();
     const mergedHeader = Object.assign(
@@ -74,7 +74,12 @@ function requestSse({ url, method = 'GET', data, params, header, onEvent }) {
       enableChunked: true,
       success(res) {
         if (res.statusCode < 200 || res.statusCode >= 300) {
-          reject(new Error(`stream request failed: HTTP ${res.statusCode}`));
+          const message = res.data && res.data.message
+            ? res.data.message
+            : `stream request failed: HTTP ${res.statusCode}`;
+          const error = new Error(message);
+          error.statusCode = res.statusCode;
+          reject(error);
           return;
         }
         if (!completed) {
@@ -86,6 +91,10 @@ function requestSse({ url, method = 'GET', data, params, header, onEvent }) {
         reject(new Error(error.errMsg || 'stream request failed'));
       },
     });
+
+    if (typeof onTask === 'function') {
+      onTask(task);
+    }
 
     if (!task || typeof task.onChunkReceived !== 'function') {
       reject(new Error('stream chunk is not supported'));

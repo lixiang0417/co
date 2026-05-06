@@ -95,6 +95,13 @@ def get_catalog_snapshot(merchant_id: int, limit: int = 200) -> list[dict[str, A
                p.name AS product_name,
                p.model,
                p.description,
+               (
+                   SELECT pi.url
+                   FROM product_images pi
+                   WHERE pi.product_id = p.id
+                   ORDER BY pi.sort_no ASC, pi.id ASC
+                   LIMIT 1
+               ) AS image_url,
                p.status AS product_status,
                b.id AS brand_id,
                b.name AS brand_name,
@@ -126,6 +133,7 @@ def get_catalog_snapshot(merchant_id: int, limit: int = 200) -> list[dict[str, A
                 "name": row["product_name"],
                 "model": row.get("model"),
                 "description": row.get("description"),
+                "image_url": row.get("image_url"),
                 "brand": {"id": row["brand_id"], "name": row["brand_name"]},
                 "category": {"id": row["category_id"], "name": row["category_name"]},
                 "skus": [],
@@ -158,6 +166,13 @@ def get_skus_by_ids(merchant_id: int, sku_ids: list[int]) -> list[dict[str, Any]
                p.name AS product_name,
                p.model,
                p.description,
+               (
+                   SELECT pi.url
+                   FROM product_images pi
+                   WHERE pi.product_id = p.id
+                   ORDER BY pi.sort_no ASC, pi.id ASC
+                   LIMIT 1
+               ) AS image_url,
                b.name AS brand_name,
                c.name AS category_name
         FROM skus s
@@ -183,6 +198,7 @@ def get_skus_by_ids(merchant_id: int, sku_ids: list[int]) -> list[dict[str, Any]
                     "name": row["product_name"],
                     "model": row.get("model"),
                     "description": row.get("description"),
+                    "image_url": row.get("image_url"),
                     "brand_name": row.get("brand_name"),
                     "category_name": row.get("category_name"),
                 },

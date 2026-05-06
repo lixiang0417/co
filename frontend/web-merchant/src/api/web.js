@@ -36,6 +36,10 @@ export function createConversationMessage(conversationId, data) {
   return http.post(`/web/conversations/${conversationId}/messages`, data);
 }
 
+export function setConversationHumanTakeover(conversationId, data) {
+  return http.patch(`/web/conversations/${conversationId}/human-takeover`, data);
+}
+
 export function getAiConversationReply(conversationId, data = {}) {
   return http.post(`/web/conversations/${conversationId}/ai-reply`, data);
 }

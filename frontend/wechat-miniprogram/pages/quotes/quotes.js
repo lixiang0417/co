@@ -1,5 +1,6 @@
 const { request } = require('../../utils/request');
 const { getSession, getLastQuoteId } = require('../../utils/auth');
+const { getProductPreviewImage } = require('../../utils/image');
 
 function formatSpec(spec) {
   if (!spec) return '默认规格';
@@ -43,10 +44,14 @@ function mapQuoteDetail(quote) {
   const summary = mapQuoteSummary(quote);
   return {
     ...summary,
-    items: (quote.items || []).map((item) => ({
-      ...item,
-      specText: formatSpec(item.sku && item.sku.spec),
-    })),
+    items: (quote.items || []).map((item) => {
+      const product = item.sku && item.sku.product ? item.sku.product : {};
+      return {
+        ...item,
+        productImage: getProductPreviewImage(product),
+        specText: formatSpec(item.sku && item.sku.spec),
+      };
+    }),
   };
 }
 

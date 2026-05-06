@@ -1,6 +1,6 @@
 const { request } = require('../../utils/request');
 const { getSession, setChatDraft } = require('../../utils/auth');
-const { PLACEHOLDER_PRODUCT_IMAGE, getProductPreviewImage } = require('../../utils/image');
+const { getProductFallbackImage, getProductPreviewImage } = require('../../utils/image');
 
 function formatSpec(spec) {
   if (!spec) return '-';
@@ -85,6 +85,7 @@ Page({
 
   onImageError(e) {
     const index = e.currentTarget.dataset.index;
-    this.setData({ [`products[${index}].previewImage`]: PLACEHOLDER_PRODUCT_IMAGE });
+    const product = this.data.products[index];
+    this.setData({ [`products[${index}].previewImage`]: getProductFallbackImage(product) });
   },
 });

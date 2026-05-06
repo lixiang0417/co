@@ -32,8 +32,57 @@ function endSse(res) {
   }
 }
 
+const conversationClients = new Map();
+
+function getConversationClientSet(conversationId) {
+  const key = String(conversationId);
+  if (!conversationClients.has(key)) {
+    conversationClients.set(key, new Set());
+  }
+  return conversationClients.get(key);
+}
+
+function addConversationClient(conversationId, res) {
+  const key = String(conversationId);
+  const clients = getConversationClientSet(key);
+  clients.add(res);
+
+  return () => {
+    clients.delete(res);
+    if (clients.size === 0) {
+      conversationClients.delete(key);
+    }
+  };
+}
+
+function broadcastConversationEvent(conversationId, event, data = {}) {
+  const clients = conversationClients.get(String(conversationId));
+  if (!clients || clients.size === 0) {
+    return;
+  }
+
+  for (const client of Array.from(clients)) {
+    if (client.writableEnded || client.destroyed) {
+      clients.delete(client);
+      continue;
+    }
+
+    try {
+      sendSse(client, event, data);
+    } catch (error) {
+      clients.delete(client);
+    }
+  }
+
+  if (clients.size === 0) {
+    conversationClients.delete(String(conversationId));
+  }
+}
+
 module.exports = {
   startSse,
   sendSse,
-  endSse
+  endSse,
+  addConversationClient,
+  broadcastConversationEvent
 };

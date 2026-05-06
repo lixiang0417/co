@@ -2,18 +2,16 @@ from __future__ import annotations
 
 import os
 import time
+import math
+import hashlib
 from dataclasses import dataclass
 from typing import Any, Iterable
-
-import numpy as np
 
 try:
     import chromadb
     from chromadb.config import Settings
 except Exception:  # pragma: no cover
     chromadb = None
-
-from sklearn.feature_extraction.text import HashingVectorizer
 
 
 @dataclass
@@ -25,7 +23,7 @@ class RetrievedDoc:
 
 
 class HashingEmbeddingFunction:
-    """Offline-friendly embedding using HashingVectorizer.
+    """Offline-friendly embedding using deterministic token hashing.
 
     This is NOT SOTA, but is deterministic and requires no model downloads.
     It satisfies the RAG vectorization pipeline requirement for the project.
@@ -33,21 +31,23 @@ class HashingEmbeddingFunction:
 
     def __init__(self, dim: int = 768):
         self.dim = dim
-        self._vectorizer = HashingVectorizer(
-            n_features=dim,
-            alternate_sign=False,
-            norm=None,
-            lowercase=True,
-        )
 
     def __call__(self, texts: Iterable[str]) -> list[list[float]]:
-        X = self._vectorizer.transform([str(t or "") for t in texts])
-        arr = X.toarray().astype(np.float32)
-        # L2 normalize
-        norms = np.linalg.norm(arr, axis=1, keepdims=True)
-        norms[norms == 0] = 1.0
-        arr = arr / norms
-        return arr.tolist()
+        return [self._fallback_embed(str(value or "")) for value in texts]
+
+    def _fallback_embed(self, text: str) -> list[float]:
+        vector = [0.0 for _ in range(self.dim)]
+        tokens = [text[index:index + 2].lower() for index in range(max(len(text) - 1, 1))]
+        if not tokens:
+            tokens = [text.lower() or "empty"]
+
+        for token in tokens:
+            digest = hashlib.md5(token.encode("utf-8")).hexdigest()
+            index = int(digest[:8], 16) % self.dim
+            vector[index] += 1.0
+
+        norm = math.sqrt(sum(value * value for value in vector)) or 1.0
+        return [value / norm for value in vector]
 
 
 class RAGStore:

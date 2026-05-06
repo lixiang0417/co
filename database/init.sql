@@ -126,6 +126,7 @@ CREATE TABLE conversations (
   merchant_id BIGINT UNSIGNED NOT NULL,
   user_id BIGINT UNSIGNED NOT NULL COMMENT '客户',
   status ENUM('active','handoff','closed') NOT NULL DEFAULT 'active',
+  is_human_taken_over TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否已由商家人工无缝接管',
   summary TEXT NULL COMMENT '可存AI生成的需求摘要',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

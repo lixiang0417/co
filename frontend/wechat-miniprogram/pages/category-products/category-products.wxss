@@ -1,7 +1,7 @@
 .category-page {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: 28rpx 24rpx 48rpx;
+  padding: 28rpx 24rpx calc(150rpx + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #f4fbf8 0%, #f5f2ea 100%);
 }
 
@@ -87,6 +87,7 @@
   display: flex;
   gap: 14rpx;
   margin-top: 18rpx;
+  flex-wrap: wrap;
 }
 
 .primary-btn,

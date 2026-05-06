@@ -20,6 +20,7 @@ router.get('/dashboard/stats', dashboardController.getWebDashboardStats);
 
 router.get('/conversations', conversationController.listWebConversations);
 router.get('/conversations/:id', conversationController.getWebConversationDetail);
+router.patch('/conversations/:id/human-takeover', conversationController.setWebHumanTakeover);
 router.post('/conversations/:id/messages', conversationController.addWebMessage);
 router.post('/conversations/:id/ai-reply', aiController.generateWebConversationReply);
 router.get('/tickets', ticketController.listTickets);

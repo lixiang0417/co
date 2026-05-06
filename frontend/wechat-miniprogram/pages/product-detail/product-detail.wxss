@@ -1,7 +1,7 @@
 .detail-page {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: 28rpx 24rpx 48rpx;
+  padding: 28rpx 24rpx calc(150rpx + env(safe-area-inset-bottom));
   background:
     radial-gradient(circle at top right, rgba(245, 158, 11, 0.12), transparent 30%),
     linear-gradient(180deg, #f4fbf8 0%, #f5f2ea 100%);
@@ -92,7 +92,9 @@
 }
 
 .consult-btn {
+  width: 100%;
   margin-top: 34rpx;
+  margin-bottom: 24rpx;
   height: 90rpx;
   line-height: 90rpx;
   border-radius: 999rpx;

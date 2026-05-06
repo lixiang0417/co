@@ -16,6 +16,8 @@ def build_reply_system_prompt() -> str:
         "回答风格要自然、专业、像商家导购，用中文输出，assistant_reply 控制在 140 字以内。"
         "输出必须是 JSON，对象字段固定为：assistant_reply, summary, intent, confidence, should_handoff, handoff_reason, recommended_items, references。"
         "recommended_items 为数组，每项包含 sku_id, quantity, reason。references 为数组，每项包含 type、title，可选 id。"
+        "当用户要求推荐方案、报价、预算搭配或商品清单时，必须从 retrieved_catalog 选择真实 SKU 写入 recommended_items。"
+        "assistant_reply 字段末尾必须附带隐藏标签：<quote_data>[{\"id\":\"1\",\"sku_id\":1,\"name\":\"智能网关\",\"quantity\":1,\"price\":299,\"reason\":\"用于联动中枢\"}]</quote_data>。quote_data 只能使用 retrieved_catalog 中真实存在的 SKU，并且不要把该标签放在 JSON 对象外部。"
         "不要输出 Markdown，不要输出解释性前缀，只输出 JSON。"
     )
 

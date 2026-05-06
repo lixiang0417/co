@@ -37,10 +37,12 @@ router.use(auth, requireClient('mp'), requireRoles('customer'));
 
 router.post('/conversations', conversationController.createMiniProgramConversation);
 router.get('/conversations/:id', conversationController.getMiniProgramConversationDetail);
+router.get('/conversations/:id/events', conversationController.subscribeMiniProgramConversationEvents);
 router.post('/conversations/:id/messages', conversationController.addMiniProgramMessage);
 router.post('/conversations/:id/messages/stream', conversationController.streamMiniProgramMessage);
 router.post('/conversations/:id/messages/aistream', conversationController.streamMiniProgramMessage);
 router.post('/conversations/:id/messages/ai-stream', conversationController.streamMiniProgramMessage);
+router.post('/conversations/:id/intent-quote', quoteController.generateMiniProgramIntentQuote);
 router.get('/conversations/:id/draft-quote', quoteController.getConversationQuoteForMiniProgram);
 router.get('/quotes', quoteController.listMiniProgramQuotes);
 router.get('/quotes/:id', quoteController.getMiniProgramQuoteDetail);

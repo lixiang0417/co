@@ -1,7 +1,7 @@
 .quotes-page {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: 28rpx 24rpx 48rpx;
+  padding: 28rpx 24rpx calc(150rpx + env(safe-area-inset-bottom));
   background:
     radial-gradient(circle at 90% 0%, rgba(245, 158, 11, 0.13), transparent 30%),
     linear-gradient(180deg, #f7fbf8 0%, #f5f2ea 100%);
@@ -167,11 +167,28 @@
 }
 
 .detail-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 18rpx;
   margin-top: 18rpx;
   padding: 24rpx;
   border-radius: 24rpx;
   background: #f7fbf8;
   border: 1px solid #dbe8e3;
+}
+
+.item-image {
+  width: 124rpx;
+  height: 124rpx;
+  border-radius: 24rpx;
+  background: #e2e8f0;
+  flex-shrink: 0;
+  box-shadow: 0 8rpx 20rpx rgba(15, 23, 42, 0.08);
+}
+
+.item-info {
+  min-width: 0;
+  flex: 1;
 }
 
 .item-bottom {

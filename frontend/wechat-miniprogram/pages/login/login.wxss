@@ -1,7 +1,7 @@
 .login-page {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: 72rpx 32rpx 40rpx;
+  padding: 72rpx 32rpx calc(96rpx + env(safe-area-inset-bottom));
   background:
     radial-gradient(circle at 20% 8%, rgba(20, 184, 166, 0.20), transparent 34%),
     linear-gradient(160deg, #f4fbf8 0%, #eef6f2 46%, #f8f4ec 100%);

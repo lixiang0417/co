@@ -1,6 +1,6 @@
 const { request } = require('../../utils/request');
 const { getSession, getLastConversationId, setChatDraft } = require('../../utils/auth');
-const { PLACEHOLDER_PRODUCT_IMAGE, getProductPreviewImage } = require('../../utils/image');
+const { getProductFallbackImage, getProductPreviewImage } = require('../../utils/image');
 
 function firstPrice(product) {
   const sku = (product.skus || [])[0];
@@ -164,8 +164,9 @@ Page({
 
   onImageError(e) {
     const index = e.currentTarget.dataset.index;
+    const product = this.data.featuredProducts[index];
     this.setData({
-      [`featuredProducts[${index}].previewImage`]: PLACEHOLDER_PRODUCT_IMAGE,
+      [`featuredProducts[${index}].previewImage`]: getProductFallbackImage(product),
     });
   },
 });

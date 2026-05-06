@@ -8,7 +8,10 @@ const {
   Conversation,
   Message,
   Ticket,
-  User
+  User,
+  Sku,
+  Product,
+  ProductImage
 } = require('../models');
 const quoteService = require('./quote.service');
 
@@ -185,8 +188,161 @@ async function requestKbReindex({ merchant_id, reset = false }) {
   return callAiService('/api/kb/reindex', { merchant_id, reset });
 }
 
-function normalizeAiMeta(aiResult) {
-  return {
+function normalizeRecommendedItems(items) {
+  if (!Array.isArray(items)) {
+    return [];
+  }
+
+  return items
+    .map((item) => {
+      const sku_id = Number(item && (item.sku_id || item.id));
+      if (!sku_id) {
+        return null;
+      }
+      return {
+        sku_id,
+        quantity: Math.max(Number(item.quantity || 1), 1),
+        reason: item.reason || '适合当前需求',
+        price: item.price !== undefined && item.price !== null ? Number(item.price) : null
+      };
+    })
+    .filter(Boolean);
+}
+
+function hasQuoteDataTag(content) {
+  return /<quote_data>[\s\S]*?<\/quote_data>/.test(String(content || ''));
+}
+
+function textHas(text, keywords) {
+  const value = String(text || '').toLowerCase();
+  return keywords.some((keyword) => value.includes(String(keyword).toLowerCase()));
+}
+
+function inferInstallTip(product, sku) {
+  const text = `${product?.name || ''} ${product?.model || ''} ${sku?.sku_code || ''}`;
+  if (textHas(text, ['开关', '墙壁开关', 'switch'])) {
+    return '安装前需确认零火线类型、底盒深度和原开关位数量。';
+  }
+  if (textHas(text, ['灯', '照明', '吸顶灯', '筒灯', '灯带', 'light', 'yeelight'])) {
+    return '需确认灯具尺寸、回路数量和色温亮度是否匹配使用空间。';
+  }
+  if (textHas(text, ['人体', '传感器', '感应', 'sensor'])) {
+    return '建议提前确认安装高度和感应范围，避免被门帘或柜体遮挡。';
+  }
+  if (textHas(text, ['网关', 'gateway', 'hub'])) {
+    return '网关需放在网络稳定位置，并确认 Zigbee、蓝牙或 Matter 协议兼容。';
+  }
+  if (textHas(text, ['窗帘', '电机', 'curtain'])) {
+    return '需确认窗帘轨道类型、供电位置和左右开合方式。';
+  }
+  if (textHas(text, ['摄像', 'camera', '门锁', 'lock', '安防'])) {
+    return '需确认安装点位、供电方式和家庭隐私区域设置。';
+  }
+  return '建议由商家结合户型、点位和网络环境进行最终确认。';
+}
+
+async function buildQuoteDataItems(merchant_id, recommendedItems) {
+  const normalizedItems = normalizeRecommendedItems(recommendedItems);
+  if (!normalizedItems.length) {
+    return [];
+  }
+
+  const skuIds = [...new Set(normalizedItems.map((item) => item.sku_id))];
+  const skus = await Sku.findAll({
+    where: {
+      id: skuIds,
+      status: 1
+    },
+    include: [
+      {
+        model: Product,
+        as: 'product',
+        attributes: ['id', 'name', 'model', 'merchant_id'],
+        required: true,
+        where: {
+          merchant_id: Number(merchant_id)
+        }
+      }
+    ]
+  });
+
+  const productIds = [
+    ...new Set(
+      skus
+        .map((sku) => Number(sku.product && sku.product.id))
+        .filter(Boolean)
+    )
+  ];
+  const productImages = productIds.length
+    ? await ProductImage.findAll({
+        where: {
+          product_id: productIds
+        },
+        order: [
+          ['product_id', 'ASC'],
+          ['sort_no', 'ASC'],
+          ['id', 'ASC']
+        ]
+      })
+    : [];
+  const imageMap = new Map();
+  for (const image of productImages) {
+    const productId = Number(image.product_id);
+    if (!imageMap.has(productId)) {
+      imageMap.set(productId, image.url);
+    }
+  }
+
+  const skuMap = new Map(skus.map((sku) => [Number(sku.id), sku]));
+  return normalizedItems
+    .map((item) => {
+      const sku = skuMap.get(Number(item.sku_id));
+      if (!sku) {
+        return null;
+      }
+
+      const product = sku.product || {};
+      const price = item.price !== null && !Number.isNaN(item.price)
+        ? item.price
+        : Number(sku.price || 0);
+      const quantity = item.quantity;
+      const imageUrl = imageMap.get(Number(product.id)) || '';
+      const installTip = inferInstallTip(product, sku);
+
+      return {
+        id: String(sku.id),
+        sku_id: Number(sku.id),
+        name: product.name || `SKU ${sku.id}`,
+        sku_code: sku.sku_code || '',
+        image_url: imageUrl,
+        imageUrl,
+        price,
+        quantity,
+        line_amount: Number((Number(price || 0) * quantity).toFixed(2)),
+        install_tip: installTip,
+        installTip,
+        reason: item.reason
+      };
+    })
+    .filter(Boolean);
+}
+
+function appendQuoteDataTag(content, quoteDataItems) {
+  const cleanContent = String(content || '').trim();
+  if (!cleanContent || !quoteDataItems.length) {
+    return cleanContent;
+  }
+
+  const tag = `<quote_data>${JSON.stringify(quoteDataItems)}</quote_data>`;
+  if (hasQuoteDataTag(cleanContent)) {
+    return cleanContent.replace(/<quote_data>[\s\S]*?<\/quote_data>/, tag);
+  }
+
+  return `${cleanContent}\n${tag}`;
+}
+
+function normalizeAiMeta(aiResult, quoteDataItems = []) {
+  const meta = {
     source: 'python_ai_service',
     provider: aiResult.provider,
     model: aiResult.model,
@@ -199,6 +355,12 @@ function normalizeAiMeta(aiResult) {
     usage: aiResult.usage || {},
     latency_ms: aiResult.latency_ms || null
   };
+
+  if (quoteDataItems.length) {
+    meta.quote_data_items = quoteDataItems;
+  }
+
+  return meta;
 }
 
 async function persistAiReply({ conversation_id, aiResult, autoCreateTicket = true }) {
@@ -207,16 +369,22 @@ async function persistAiReply({ conversation_id, aiResult, autoCreateTicket = tr
     throw new ApiError(404, '会话不存在');
   }
 
+  const quoteDataItems = await buildQuoteDataItems(
+    conversation.merchant_id,
+    aiResult.recommended_items || []
+  );
+  const assistantReply = appendQuoteDataTag(aiResult.assistant_reply, quoteDataItems);
+
   const transaction = await sequelize.transaction();
   try {
     let aiMessage = null;
-    if (aiResult.assistant_reply && String(aiResult.assistant_reply).trim()) {
+    if (assistantReply) {
       aiMessage = await Message.create(
         {
           conversation_id,
           sender: 'ai',
-          content: String(aiResult.assistant_reply).trim(),
-          meta: normalizeAiMeta(aiResult)
+          content: assistantReply,
+          meta: normalizeAiMeta(aiResult, quoteDataItems)
         },
         { transaction }
       );
@@ -357,17 +525,15 @@ async function safeAutoReplyForConversation(conversation_id) {
       autoCreateTicket: config.ai.autoCreateTicket
     });
 
-    const draftInfo = await maybeBuildDraftQuote(conversation_id, conversation, aiResult);
-
     return {
       ok: true,
       suggestion: {
         ...aiResult,
-        recommended_items: draftInfo.merged_recommended_items || aiResult.recommended_items || []
+        recommended_items: aiResult.recommended_items || []
       },
-      quote_suggestion: draftInfo.quote_suggestion || null,
-      ai_draft_quote: draftInfo.ai_draft_quote || null,
-      quote_suggestion_error: draftInfo.quote_suggestion_error || null,
+      quote_suggestion: null,
+      ai_draft_quote: null,
+      quote_suggestion_error: null,
       ...persisted
     };
   } catch (error) {
@@ -411,16 +577,15 @@ async function streamAutoReplyForConversation({ conversation_id, onEvent }) {
       autoCreateTicket: config.ai.autoCreateTicket
     });
 
-    const draftInfo = await maybeBuildDraftQuote(conversation_id, conversation, aiResult);
     const payload = {
       ok: true,
       suggestion: {
         ...aiResult,
-        recommended_items: draftInfo.merged_recommended_items || aiResult.recommended_items || []
+        recommended_items: aiResult.recommended_items || []
       },
-      quote_suggestion: draftInfo.quote_suggestion || null,
-      ai_draft_quote: draftInfo.ai_draft_quote || null,
-      quote_suggestion_error: draftInfo.quote_suggestion_error || null,
+      quote_suggestion: null,
+      ai_draft_quote: null,
+      quote_suggestion_error: null,
       ...persisted
     };
 

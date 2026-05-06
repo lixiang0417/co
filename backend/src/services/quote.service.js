@@ -4,6 +4,7 @@ const {
   Merchant,
   User,
   Product,
+  ProductImage,
   Brand,
   Category,
   Sku,
@@ -59,7 +60,8 @@ async function findQuoteDetail(where) {
                 attributes: ['id', 'name', 'model', 'merchant_id'],
                 include: [
                   { model: Brand, as: 'brand', attributes: ['id', 'name'] },
-                  { model: Category, as: 'category', attributes: ['id', 'name', 'parent_id'] }
+                  { model: Category, as: 'category', attributes: ['id', 'name', 'parent_id'] },
+                  { model: ProductImage, as: 'images', attributes: ['id', 'url', 'sort_no'] }
                 ]
               }
             ]
@@ -511,6 +513,44 @@ async function upsertDraftQuoteFromAi({
   }
 }
 
+async function generateIntentQuoteFromMiniProgram({
+  user_id,
+  conversation_id,
+  remark,
+  items
+}) {
+  const conversation = await Conversation.findOne({
+    where: {
+      id: Number(conversation_id),
+      user_id: Number(user_id)
+    }
+  });
+
+  if (!conversation) {
+    throw new ApiError(404, '会话不存在或无权访问');
+  }
+
+  const normalizedItems = (Array.isArray(items) ? items : [])
+    .map((item) => ({
+      sku_id: Number(item.sku_id || item.id),
+      quantity: Math.max(Number(item.quantity || 1), 1)
+    }))
+    .filter((item) => item.sku_id);
+
+  if (!normalizedItems.length) {
+    throw new ApiError(400, '意向报价至少需要一个有效商品');
+  }
+
+  return upsertDraftQuoteFromAi({
+    merchant_id: Number(conversation.merchant_id),
+    user_id: Number(conversation.user_id),
+    conversation_id: Number(conversation.id),
+    remark: remark || '客户根据 AI 推荐卡片一键生成的意向报价，待商家人工审核。',
+    items: normalizedItems,
+    status: 'draft'
+  });
+}
+
 module.exports = {
   generateQuote,
   updateQuote,
@@ -519,5 +559,6 @@ module.exports = {
   listCustomerQuotes,
   listQuotesForMerchant,
   getLatestConversationQuote,
-  upsertDraftQuoteFromAi
+  upsertDraftQuoteFromAi,
+  generateIntentQuoteFromMiniProgram
 };

@@ -67,6 +67,17 @@ exports.getMiniProgramQuoteDetail = asyncHandler(async (req, res) => {
   return success(res, data, '获取报价单详情成功');
 });
 
+exports.generateMiniProgramIntentQuote = asyncHandler(async (req, res) => {
+  const data = await quoteService.generateIntentQuoteFromMiniProgram({
+    user_id: req.auth.user_id,
+    conversation_id: Number(req.params.id),
+    remark: req.body.remark,
+    items: req.body.items || []
+  });
+
+  return success(res, data, 'intent quote generated', 201);
+});
+
 exports.getConversationQuoteForMiniProgram = asyncHandler(async (req, res) => {
   const data = await quoteService.getLatestConversationQuote({
     conversation_id: Number(req.params.id),

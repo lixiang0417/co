@@ -2,6 +2,7 @@ const ApiError = require('../utils/ApiError');
 const config = require('../config/env');
 const aiProxyService = require('./aiProxy.service');
 const quoteService = require('./quote.service');
+const { broadcastConversationEvent } = require('../utils/sse');
 const { Op, QueryTypes } = require('sequelize');
 const {
   sequelize,
@@ -247,11 +248,13 @@ async function addCustomerMessage({ conversation_id, user_id, content, meta, ski
     await touchConversation(conversation_id, transaction);
     await transaction.commit();
 
-    const ai_flow = skip_ai ? null : await maybeRunAiFlow(conversation_id);
+    const human_takeover = Boolean(conversation.is_human_taken_over);
+    const ai_flow = skip_ai || human_takeover ? null : await maybeRunAiFlow(conversation_id);
     const detail = await getConversationDetailForUser(conversation_id, user_id);
     return {
       ...toPlain(detail),
-      ai_flow
+      ai_flow,
+      human_takeover
     };
   } catch (error) {
     await transaction.rollback();
@@ -294,11 +297,54 @@ async function addMerchantMessage({ conversation_id, merchant_id, sender, conten
 
     await touchConversation(conversation_id, transaction);
     await transaction.commit();
+
+    const plainMessage = message.toJSON();
+    if (finalSender === 'staff') {
+      broadcastConversationEvent(conversation_id, 'staff_message', {
+        conversation_id,
+        message: plainMessage
+      });
+    }
+
     return message;
   } catch (error) {
     await transaction.rollback();
     throw error;
   }
+}
+
+async function setHumanTakeover({ conversation_id, merchant_id, enabled = true, staff_id = null }) {
+  const conversation = await Conversation.findOne({
+    where: {
+      id: conversation_id,
+      merchant_id
+    }
+  });
+
+  if (!conversation) {
+    throw new ApiError(404, '会话不存在或无权访问');
+  }
+
+  const updatePayload = {
+    is_human_taken_over: Boolean(enabled),
+    updated_at: new Date()
+  };
+
+  if (enabled && conversation.status === 'active') {
+    updatePayload.status = 'handoff';
+  }
+
+  await Conversation.update(updatePayload, {
+    where: { id: conversation_id }
+  });
+
+  broadcastConversationEvent(conversation_id, 'human_takeover_state', {
+    conversation_id,
+    is_human_taken_over: Boolean(enabled),
+    staff_id: staff_id || null
+  });
+
+  return getConversationDetailForMerchant(conversation_id, merchant_id);
 }
 
 module.exports = {
@@ -307,6 +353,7 @@ module.exports = {
   getConversationDetailForMerchant,
   addCustomerMessage,
   addMerchantMessage,
+  setHumanTakeover,
   listConversationsForMerchant
 };
 

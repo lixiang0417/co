@@ -36,7 +36,10 @@ function request({ url, method = 'GET', data, params, header }) {
           return;
         }
 
-        reject(new Error(payload.message || `请求失败（HTTP ${res.statusCode}）`));
+        const error = new Error(payload.message || `请求失败（HTTP ${res.statusCode}）`);
+        error.statusCode = res.statusCode;
+        error.payload = payload;
+        reject(error);
       },
       fail(error) {
         reject(new Error(error.errMsg || '网络请求失败'));

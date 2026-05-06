@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import json
 from typing import Any
 
 from .config import get_settings
@@ -46,6 +47,132 @@ def _normalize_references(values: Any) -> list[ReferenceItem]:
         elif isinstance(item, str):
             refs.append(ReferenceItem(type="reference", title=item, id=item))
     return refs
+
+
+def _strip_quote_data_tags(text: str) -> str:
+    value = str(text or "")
+    while "<quote_data>" in value and "</quote_data>" in value:
+        start = value.find("<quote_data>")
+        end = value.find("</quote_data>", start)
+        if end < 0:
+            break
+        value = value[:start].rstrip() + value[end + len("</quote_data>"):].lstrip()
+    return value.strip()
+
+
+def _text_has(text: str, keywords: list[str]) -> bool:
+    value = str(text or "").lower()
+    return any(str(keyword).lower() in value for keyword in keywords)
+
+
+def _install_tip_for_product(product: dict[str, Any], sku: dict[str, Any]) -> str:
+    text = " ".join(
+        [
+            str(product.get("name") or ""),
+            str(product.get("model") or ""),
+            str(sku.get("sku_code") or ""),
+        ]
+    )
+    if _text_has(text, ["开关", "墙壁开关", "switch"]):
+        return "安装前需确认零火线类型、底盒深度和原开关位数量。"
+    if _text_has(text, ["灯", "照明", "吸顶灯", "筒灯", "灯带", "light", "yeelight"]):
+        return "需确认灯具尺寸、回路数量和色温亮度是否匹配使用空间。"
+    if _text_has(text, ["人体", "传感器", "感应", "sensor"]):
+        return "建议提前确认安装高度和感应范围，避免被门帘或柜体遮挡。"
+    if _text_has(text, ["网关", "gateway", "hub"]):
+        return "网关需放在网络稳定位置，并确认 Zigbee、蓝牙或 Matter 协议兼容。"
+    if _text_has(text, ["窗帘", "电机", "curtain"]):
+        return "需确认窗帘轨道类型、供电位置和左右开合方式。"
+    if _text_has(text, ["摄像", "camera", "门锁", "lock", "安防"]):
+        return "需确认安装点位、供电方式和家庭隐私区域设置。"
+    return "建议由商家结合户型、点位和网络环境进行最终确认。"
+
+
+def _quote_data_tag(
+    items: list[SuggestedItem] | list[dict[str, Any]] | None,
+    catalog: list[dict[str, Any]],
+) -> str:
+    if not items:
+        return ""
+
+    catalog_lookup: dict[int, dict[str, Any]] = {}
+    for product in catalog or []:
+        for sku in product.get("skus") or []:
+            sku_id = sku.get("sku_id")
+            if sku_id:
+                catalog_lookup[int(sku_id)] = {"product": product, "sku": sku}
+
+    quote_items: list[dict[str, Any]] = []
+    for item in items:
+        if isinstance(item, SuggestedItem):
+            sku_id = int(item.sku_id)
+            quantity = max(int(item.quantity or 1), 1)
+            reason = str(item.reason or "")
+        elif isinstance(item, dict) and item.get("sku_id"):
+            sku_id = int(item["sku_id"])
+            quantity = max(int(item.get("quantity") or 1), 1)
+            reason = str(item.get("reason") or "")
+        elif isinstance(item, dict) and item.get("id"):
+            sku_id = int(item["id"])
+            quantity = max(int(item.get("quantity") or 1), 1)
+            reason = str(item.get("reason") or "")
+        else:
+            continue
+
+        catalog_entry = catalog_lookup.get(sku_id)
+        product = catalog_entry["product"] if catalog_entry else {}
+        sku = catalog_entry["sku"] if catalog_entry else {}
+        price = float(sku.get("price") or 0)
+        quote_items.append(
+            {
+                "id": str(sku_id),
+                "sku_id": sku_id,
+                "name": product.get("name") or f"SKU {sku_id}",
+                "sku_code": sku.get("sku_code") or "",
+                "image_url": product.get("image_url") or "",
+                "price": price,
+                "quantity": quantity,
+                "line_amount": round(price * quantity, 2),
+                "install_tip": _install_tip_for_product(product, sku),
+                "reason": reason,
+            }
+        )
+
+    if not quote_items:
+        return ""
+
+    return f"<quote_data>{json.dumps(quote_items, ensure_ascii=False, separators=(',', ':'))}</quote_data>"
+
+
+def _with_quote_data_tag(
+    reply: str,
+    items: list[SuggestedItem] | list[dict[str, Any]] | None,
+    catalog: list[dict[str, Any]],
+) -> str:
+    clean_reply = _strip_quote_data_tags(reply)
+    tag = _quote_data_tag(items, catalog)
+    return f"{clean_reply}\n{tag}" if tag else clean_reply
+
+
+def _merge_suggested_items(
+    primary_items: list[SuggestedItem],
+    fallback_items: list[SuggestedItem],
+    *,
+    max_items: int = 4,
+) -> list[SuggestedItem]:
+    merged: list[SuggestedItem] = []
+    used_sku_ids: set[int] = set()
+
+    for item in [*primary_items, *fallback_items]:
+        sku_id = int(item.sku_id or 0)
+        if not sku_id or sku_id in used_sku_ids:
+            continue
+        merged.append(item)
+        used_sku_ids.add(sku_id)
+        if len(merged) >= max_items:
+            break
+
+    return merged
 
 
 def _build_quote_from_recommended_items(
@@ -312,6 +439,32 @@ def _build_scenario_items(
     return items, refs
 
 
+def _needs_quote_card(query_text: str) -> bool:
+    return _contains_any(
+        query_text,
+        [
+            "推荐",
+            "方案",
+            "清单",
+            "报价",
+            "预算",
+            "多少钱",
+            "价格",
+            "元",
+            "客厅",
+            "卧室",
+            "全屋",
+            "灯",
+            "灯光",
+            "照明",
+            "窗帘",
+            "安防",
+            "网关",
+            "智能家居",
+        ],
+    )
+
+
 def _fallback_reply(
     conversation: dict[str, Any],
     faq_docs: list[dict[str, Any]],
@@ -358,8 +511,10 @@ def _fallback_reply(
         else:
             reply = "这个需求涉及报价或布线判断。我先按数据库商品整理基础方案，后续建议确认空间数量、零火线和安装条件，再由商家审核。"
 
+    tag_catalog = _iter_catalog_candidates(catalog, matched_catalog or [])
+
     return AiReplyResult(
-        assistant_reply=reply,
+        assistant_reply=_with_quote_data_tag(reply, recommended_items[:4], tag_catalog),
         summary=conversation.get("summary") or "用户咨询智能家居基础方案",
         intent="handoff" if should_handoff else "recommend",
         confidence=0.55 if recommended_items else 0.45,
@@ -464,16 +619,35 @@ def generate_reply(conversation_id: int, top_k: int | None = None) -> AiReplyRes
             )
         )
 
-    references = parsed.get("references") or []
+    tag_catalog = _iter_catalog_candidates(catalog, matched_catalog or [])
+    references = _normalize_references(parsed.get("references") or [])
+    if _needs_quote_card(question_text):
+        scenario_items, scenario_references = _build_scenario_items(
+            question_text,
+            catalog,
+            matched_catalog,
+            max_items=4,
+        )
+        items = _merge_suggested_items(items, scenario_items, max_items=4)
+        existing_reference_ids = {
+            str(ref.id) for ref in references if ref.id is not None
+        }
+        for ref in scenario_references:
+            if ref.id is not None and str(ref.id) in existing_reference_ids:
+                continue
+            references.append(ref)
+            if ref.id is not None:
+                existing_reference_ids.add(str(ref.id))
+
     result = AiReplyResult(
-        assistant_reply=str(parsed.get("assistant_reply") or ""),
+        assistant_reply=_with_quote_data_tag(str(parsed.get("assistant_reply") or ""), items, tag_catalog),
         summary=str(parsed.get("summary") or conversation.get("summary") or ""),
         intent=str(parsed.get("intent") or "recommend"),
         confidence=_safe_confidence(parsed.get("confidence"), 0.65),
         should_handoff=bool(parsed.get("should_handoff")),
         handoff_reason=str(parsed.get("handoff_reason") or ""),
         recommended_items=items,
-        references=_normalize_references(references),
+        references=references,
         provider="ark",
         model=response.get("model", get_settings().ark_chat_model),
         usage=response.get("usage", {}),

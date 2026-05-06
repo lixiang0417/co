@@ -2,7 +2,7 @@
   <view class="page-head">
     <view>
       <view class="page-title">我的报价</view>
-      <view class="page-desc">查看 AI 生成并由商家继续审核的初步清单。</view>
+      <view class="page-desc">查看你从 AI 方案卡主动生成的报价清单。</view>
     </view>
     <button class="refresh-btn" bindtap="loadQuotes" loading="{{loading}}">刷新</button>
   </view>
@@ -31,7 +31,7 @@
     </view>
     <view wx:else class="empty">
       <view class="empty-title">暂无报价</view>
-      <view class="empty-desc">发起一次智能咨询后，系统会自动生成初步报价清单。</view>
+      <view class="empty-desc">在 AI 对话中确认方案后，点击方案卡即可生成报价单。</view>
     </view>
   </view>
 
@@ -48,13 +48,16 @@
 
     <view class="items-title">清单明细</view>
     <view wx:for="{{selectedQuote.items}}" wx:key="id" class="detail-item">
-      <view class="item-top">
-        <view class="item-name">{{item.sku.product.name}}</view>
-        <view class="item-amount">¥{{item.line_amount}}</view>
+      <image class="item-image" mode="aspectFill" src="{{item.productImage}}"></image>
+      <view class="item-info">
+        <view class="item-top">
+          <view class="item-name">{{item.sku.product.name}}</view>
+          <view class="item-amount">¥{{item.line_amount}}</view>
+        </view>
+        <view class="item-meta">{{item.sku.product.brand.name}} · {{item.sku.product.category.name}}</view>
+        <view class="item-meta">{{item.specText}}</view>
+        <view class="item-bottom">数量 {{item.quantity}} · 单价 ¥{{item.unit_price}}</view>
       </view>
-      <view class="item-meta">{{item.sku.product.brand.name}} · {{item.sku.product.category.name}}</view>
-      <view class="item-meta">{{item.specText}}</view>
-      <view class="item-bottom">数量 {{item.quantity}} · 单价 ¥{{item.unit_price}}</view>
     </view>
   </view>
 </view>

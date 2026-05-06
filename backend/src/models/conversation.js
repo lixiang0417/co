@@ -23,6 +23,11 @@ Conversation.init(
       allowNull: false,
       defaultValue: 'active'
     },
+    is_human_taken_over: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false
+    },
     summary: {
       type: DataTypes.TEXT,
       allowNull: true

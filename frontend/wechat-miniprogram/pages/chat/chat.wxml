@@ -1,30 +1,6 @@
 <view class="chat-page">
   <view wx:if="{{errorMessage}}" class="notice">{{errorMessage}}</view>
 
-  <view wx:if="{{latestQuote}}" class="quote-card">
-    <view class="quote-head">
-      <view class="quote-title">初步报价</view>
-      <view class="quote-price">¥{{latestQuote.total_amount}}</view>
-    </view>
-
-    <view class="quote-tags">
-      <text class="quote-tag">报价单 #{{latestQuote.id}}</text>
-      <text class="quote-tag">{{latestQuote.statusText}}</text>
-    </view>
-
-    <view wx:for="{{latestQuote.items}}" wx:key="id" class="quote-item">
-      <view class="quote-item-top">
-        <text class="quote-item-title">{{item.sku.product.name}}</text>
-        <text class="quote-item-price">¥{{item.line_amount}}</text>
-      </view>
-      <view class="quote-item-sub">{{item.sku.sku_code}}</view>
-      <view class="quote-item-sub">{{item.specText}}</view>
-      <view class="quote-item-sub">数量 {{item.quantity}} / 单价 ¥{{item.unit_price}}</view>
-    </view>
-
-    <button class="quote-action" bindtap="openLatestQuote">查看报价单</button>
-  </view>
-
   <view class="message-panel">
     <view class="panel-title-row">
       <view class="panel-title">AI 对话</view>
@@ -41,7 +17,50 @@
             <text>{{item.shortTime}}</text>
           </view>
           <view class="message-bubble {{item.bubbleClass}}">
-            {{item.content}}<text wx:if="{{item.streaming}}" class="typing-caret">|</text>
+            {{item.displayContent || item.content}}<text wx:if="{{item.streaming}}" class="typing-caret">|</text>
+          </view>
+          <view wx:if="{{item.hasQuoteData}}" class="intent-card">
+            <view class="intent-card-head">
+              <view>
+                <view class="intent-title">意向方案清单</view>
+                <view class="intent-sub">AI 已按当前需求整理图文方案，点击后可查看完整报价详情</view>
+              </view>
+              <view class="intent-count">{{item.quoteDataItems.length}} 件</view>
+            </view>
+            <view wx:if="{{item.quoteTotalText}}" class="intent-summary">
+              <view>
+                <view class="intent-summary-label">预估合计</view>
+                <view class="intent-summary-desc">商品标价合计，最终以商家确认为准</view>
+              </view>
+              <view class="intent-summary-price">¥{{item.quoteTotalText}}</view>
+            </view>
+            <view wx:if="{{item.planInspection}}" class="inspection-card">
+              <view class="inspection-head">
+                <view>
+                  <view class="inspection-title">AI 方案体检</view>
+                  <view class="inspection-sub">从联动完整度和安装条件判断方案可落地性</view>
+                </view>
+                <view class="inspection-score">{{item.planInspection.scoreText}}</view>
+              </view>
+              <view class="inspection-tags">
+                <text wx:for="{{item.planInspection.tags}}" wx:key="*this" class="inspection-tag">{{item}}</text>
+              </view>
+              <view wx:for="{{item.planInspection.highlights}}" wx:key="*this" class="inspection-line good">✓ {{item}}</view>
+              <view wx:for="{{item.planInspection.riskTips}}" wx:key="*this" class="inspection-line warn">! {{item}}</view>
+            </view>
+            <view wx:for="{{item.quoteDataItems}}" wx:for-item="quoteItem" wx:key="sku_id" class="intent-item">
+              <image class="intent-item-image" mode="aspectFill" src="{{quoteItem.imageUrl}}"></image>
+              <view class="intent-item-info">
+                <view class="intent-item-main">
+                  <text class="intent-item-name">{{quoteItem.name}}</text>
+                  <text wx:if="{{quoteItem.priceText}}" class="intent-item-price">¥{{quoteItem.priceText}}</text>
+                </view>
+                <view class="intent-item-sub">数量 {{quoteItem.quantity}} · {{quoteItem.reason}}</view>
+                <view wx:if="{{quoteItem.installTip}}" class="intent-install-tip">{{quoteItem.installTip}}</view>
+                <view wx:if="{{quoteItem.lineAmountText}}" class="intent-line-amount">小计 ¥{{quoteItem.lineAmountText}}</view>
+              </view>
+            </view>
+            <button class="intent-action" data-message-id="{{item.id}}" bindtap="generateIntentQuote">生成报价并查看详情</button>
           </view>
         </view>
       </view>

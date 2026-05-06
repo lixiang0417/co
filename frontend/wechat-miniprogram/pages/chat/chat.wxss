@@ -1,9 +1,10 @@
 .chat-page {
   min-height: 100vh;
+  box-sizing: border-box;
   background:
     radial-gradient(circle at top right, rgba(20, 184, 166, 0.14), transparent 32%),
     linear-gradient(180deg, #f4fbf8 0%, #f6f8f1 44%, #f5f2ea 100%);
-  padding: 24rpx 24rpx 0;
+  padding: 24rpx 24rpx 24rpx;
 }
 
 .quote-card,
@@ -22,14 +23,18 @@
 .composer-actions,
 .sender-line,
 .quote-item-top,
-.quote-tags {
+.quote-tags,
+.intent-card-head,
+.intent-item-main {
   display: flex;
   gap: 16rpx;
 }
 
 .quote-head,
 .panel-title-row,
-.quote-item-top {
+.quote-item-top,
+.intent-card-head,
+.intent-item-main {
   align-items: center;
   justify-content: space-between;
 }
@@ -124,6 +129,7 @@
 
 .message-list {
   margin-top: 20rpx;
+  padding-bottom: 20rpx;
 }
 
 .message-row {
@@ -217,6 +223,228 @@
   border-top-left-radius: 10rpx;
 }
 
+.intent-card {
+  margin-top: 14rpx;
+  margin-bottom: 16rpx;
+  background: #f7fbff;
+  border: 1px solid #dbeafe;
+  border-radius: 24rpx;
+  padding: 22rpx;
+  box-shadow: 0 10rpx 24rpx rgba(15, 23, 42, 0.04);
+}
+
+.intent-title {
+  font-size: 28rpx;
+  font-weight: 800;
+  color: #12352f;
+}
+
+.intent-sub {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #667085;
+}
+
+.intent-count {
+  flex-shrink: 0;
+  padding: 8rpx 14rpx;
+  border-radius: 999rpx;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.intent-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18rpx;
+  margin-top: 18rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(135deg, #ecfeff 0%, #fefce8 100%);
+  border: 1px solid #ccfbf1;
+}
+
+.intent-summary-label {
+  font-size: 24rpx;
+  font-weight: 800;
+  color: #0f766e;
+}
+
+.intent-summary-desc {
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  color: #667085;
+  line-height: 1.4;
+}
+
+.intent-summary-price {
+  flex-shrink: 0;
+  color: #b45309;
+  font-size: 32rpx;
+  font-weight: 900;
+}
+
+.inspection-card {
+  margin-top: 18rpx;
+  padding: 20rpx;
+  border-radius: 24rpx;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(15, 118, 110, 0.16), transparent 38%),
+    linear-gradient(135deg, #f0fdfa 0%, #fff7ed 100%);
+  border: 1px solid #ccfbf1;
+}
+
+.inspection-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.inspection-title {
+  color: #12352f;
+  font-size: 26rpx;
+  font-weight: 900;
+}
+
+.inspection-sub {
+  margin-top: 6rpx;
+  color: #667085;
+  font-size: 20rpx;
+  line-height: 1.4;
+}
+
+.inspection-score {
+  flex-shrink: 0;
+  min-width: 86rpx;
+  padding: 12rpx 14rpx;
+  border-radius: 20rpx;
+  text-align: center;
+  background: #0f766e;
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 900;
+  box-shadow: 0 10rpx 24rpx rgba(15, 118, 110, 0.18);
+}
+
+.inspection-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 16rpx;
+}
+
+.inspection-tag {
+  padding: 7rpx 12rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.78);
+  color: #0f766e;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.inspection-line {
+  margin-top: 12rpx;
+  padding: 12rpx 14rpx;
+  border-radius: 16rpx;
+  font-size: 21rpx;
+  line-height: 1.45;
+}
+
+.inspection-line.good {
+  background: rgba(236, 253, 245, 0.92);
+  color: #047857;
+}
+
+.inspection-line.warn {
+  background: rgba(255, 247, 237, 0.94);
+  color: #b45309;
+}
+
+.intent-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 18rpx;
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 1px solid #e0edf7;
+}
+
+.intent-item-image {
+  width: 112rpx;
+  height: 112rpx;
+  flex-shrink: 0;
+  border-radius: 22rpx;
+  background: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 8rpx 18rpx rgba(15, 23, 42, 0.08);
+}
+
+.intent-item-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.intent-item-name {
+  min-width: 0;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #12352f;
+  line-height: 1.35;
+}
+
+.intent-item-price {
+  flex-shrink: 0;
+  font-size: 26rpx;
+  font-weight: 800;
+  color: #b45309;
+}
+
+.intent-item-sub {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #667085;
+  line-height: 1.5;
+}
+
+.intent-install-tip {
+  margin-top: 10rpx;
+  padding: 12rpx 14rpx;
+  border-radius: 16rpx;
+  background: #f8fafc;
+  color: #475467;
+  font-size: 21rpx;
+  line-height: 1.45;
+}
+
+.intent-line-amount {
+  display: inline-flex;
+  margin-top: 10rpx;
+  padding: 6rpx 12rpx;
+  border-radius: 999rpx;
+  background: #fff7ed;
+  color: #b45309;
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.intent-action {
+  width: 100%;
+  min-height: 88rpx;
+  margin-top: 18rpx;
+  border: none;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #0369a1 0%, #0f766e 100%);
+  color: #fff;
+  font-size: 26rpx;
+  line-height: 1.25;
+  padding: 22rpx 26rpx;
+  box-sizing: border-box;
+}
+
 .empty {
   text-align: center;
   color: #667085;
@@ -224,7 +452,7 @@
 }
 
 .composer-safe {
-  height: 200rpx;
+  height: calc(360rpx + env(safe-area-inset-bottom));
 }
 
 .composer {
@@ -232,6 +460,7 @@
   left: 0;
   right: 0;
   bottom: 0;
+  z-index: 50;
   padding: 18rpx 24rpx calc(18rpx + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, rgba(244, 251, 248, 0) 0%, rgba(244, 251, 248, 0.95) 35%, rgba(244, 251, 248, 1) 100%);
 }
@@ -246,8 +475,9 @@
 
 .composer-input {
   width: 100%;
-  min-height: 96rpx;
-  max-height: 240rpx;
+  min-height: 88rpx;
+  max-height: 180rpx;
+  box-sizing: border-box;
   background: #f8fafc;
   border-radius: 24rpx;
   padding: 20rpx;
@@ -263,6 +493,7 @@
 }
 
 .send-btn {
+  min-height: 76rpx;
   padding: 22rpx 30rpx;
   font-size: 28rpx;
 }

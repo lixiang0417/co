@@ -1,11 +1,12 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue';
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   createConversationMessage,
   getAiConversationReply,
   getConversationDetail,
-  createTicket
+  createTicket,
+  setConversationHumanTakeover
 } from '../api/web';
 import { getWebSession } from '../utils/auth';
 
@@ -17,6 +18,7 @@ const conversationId = ref(Number(route.params.id));
 const loading = ref(false);
 const sending = ref(false);
 const aiLoading = ref(false);
+const takeoverLoading = ref(false);
 const errorMessage = ref('');
 
 const detail = ref(null);
@@ -25,6 +27,7 @@ const aiSuggestion = ref(null);
 const replyForm = reactive({
   content: ''
 });
+let pollTimer = null;
 
 const ticketDialog = ref(false);
 const ticketForm = reactive({
@@ -48,9 +51,11 @@ function statusTagType(status) {
   return '';
 }
 
-async function load() {
+async function load(options = {}) {
   try {
-    loading.value = true;
+    if (!options.silent) {
+      loading.value = true;
+    }
     errorMessage.value = '';
     const res = await getConversationDetail(conversationId.value);
     detail.value = res.data;
@@ -58,7 +63,24 @@ async function load() {
     errorMessage.value = e?.response?.data?.message || e?.message || '加载失败';
     detail.value = null;
   } finally {
-    loading.value = false;
+    if (!options.silent) {
+      loading.value = false;
+    }
+  }
+}
+
+async function toggleHumanTakeover(enabled) {
+  try {
+    takeoverLoading.value = true;
+    errorMessage.value = '';
+    const res = await setConversationHumanTakeover(conversationId.value, {
+      is_human_taken_over: enabled
+    });
+    detail.value = res.data;
+  } catch (e) {
+    errorMessage.value = e?.response?.data?.message || e?.message || '接管状态更新失败';
+  } finally {
+    takeoverLoading.value = false;
   }
 }
 
@@ -140,7 +162,16 @@ async function createTicketFromConversation() {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  load();
+  pollTimer = window.setInterval(() => load({ silent: true }), 3000);
+});
+
+onBeforeUnmount(() => {
+  if (pollTimer) {
+    window.clearInterval(pollTimer);
+  }
+});
 </script>
 
 <template>
@@ -156,10 +187,19 @@ onMounted(load);
           <div style="font-size:12px; color:#666; margin-top:4px;">
             状态：
             <el-tag :type="statusTagType(detail?.status)" effect="light">{{ statusLabel(detail?.status) }}</el-tag>
+            <el-tag v-if="detail?.is_human_taken_over" type="danger" effect="dark" style="margin-left:8px;">人工接管中</el-tag>
             <span style="margin-left:10px;">摘要：{{ detail?.summary || '暂无' }}</span>
           </div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+          <el-button
+            :type="detail?.is_human_taken_over ? 'info' : 'danger'"
+            plain
+            :loading="takeoverLoading"
+            @click="toggleHumanTakeover(!detail?.is_human_taken_over)"
+          >
+            {{ detail?.is_human_taken_over ? '取消接管' : '接管此会话' }}
+          </el-button>
           <el-button type="primary" :loading="aiLoading" @click="generateAi(false)">AI 生成建议</el-button>
           <el-button :loading="aiLoading" @click="generateAi(true)">写入 AI 消息</el-button>
           <el-button type="warning" plain @click="ticketDialog=true">转工单</el-button>

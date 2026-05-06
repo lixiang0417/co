@@ -2,7 +2,7 @@ const asyncHandler = require('../middlewares/asyncHandler');
 const { success } = require('../utils/apiResponse');
 const conversationService = require('../services/conversation.service');
 const aiProxyService = require('../services/aiProxy.service');
-const { startSse, sendSse, endSse } = require('../utils/sse');
+const { startSse, sendSse, endSse, addConversationClient } = require('../utils/sse');
 
 exports.createMiniProgramConversation = asyncHandler(async (req, res) => {
   const data = await conversationService.createConversation({
@@ -14,6 +14,16 @@ exports.createMiniProgramConversation = asyncHandler(async (req, res) => {
   });
 
   return success(res, data, '会话创建成功', 201);
+});
+
+exports.setWebHumanTakeover = asyncHandler(async (req, res) => {
+  const data = await conversationService.setHumanTakeover({
+    conversation_id: Number(req.params.id),
+    merchant_id: req.auth.merchant_id,
+    enabled: req.body.is_human_taken_over !== false,
+    staff_id: req.auth.user_id
+  });
+  return success(res, data, data.is_human_taken_over ? 'human takeover enabled' : 'human takeover disabled');
 });
 
 exports.getMiniProgramConversationDetail = asyncHandler(async (req, res) => {
@@ -73,6 +83,20 @@ exports.streamMiniProgramMessage = async (req, res, next) => {
       messages: data.messages || []
     });
 
+    if (data.human_takeover) {
+      sendSse(res, 'human_takeover', {
+        conversation_id,
+        is_human_taken_over: true
+      });
+      sendSse(res, 'done', {
+        ok: true,
+        conversation_id,
+        human_takeover: true
+      });
+      endSse(res);
+      return;
+    }
+
     const aiFlow = await aiProxyService.streamAutoReplyForConversation({
       conversation_id,
       onEvent: async (event, payload) => {
@@ -95,6 +119,28 @@ exports.streamMiniProgramMessage = async (req, res, next) => {
     });
     sendSse(res, 'done', { ok: false });
     endSse(res);
+  }
+};
+
+exports.subscribeMiniProgramConversationEvents = async (req, res, next) => {
+  try {
+    const conversation_id = Number(req.params.id);
+    await conversationService.getConversationDetailForUser(conversation_id, req.auth.user_id);
+
+    startSse(res);
+    sendSse(res, 'connected', { conversation_id });
+
+    const removeClient = addConversationClient(conversation_id, res);
+    const heartbeat = setInterval(() => {
+      sendSse(res, 'ping', { conversation_id, ts: Date.now() });
+    }, 25000);
+
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      removeClient();
+    });
+  } catch (error) {
+    return next(error);
   }
 };
 
